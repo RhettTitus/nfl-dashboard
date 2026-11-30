@@ -1372,5 +1372,3 @@ elif app_mode == "📋 Master EV Tables":
             df = df.drop(columns=[c for c in ["GameSortKey", "SortScore", "CleanName", "_pk", "_ev_val", "_raw_line", "_prop_prefix", "_model_key", "LineGood"] if c in df.columns], errors='ignore')
 
             st.dataframe(df, use_container_width=True, height=380)
-
-Once you replace `app.py` on GitHub, your Streamlit Cloud dashboard will redeploy cleanly with zero syntax errors and all Option 2 sheets and features wired in.

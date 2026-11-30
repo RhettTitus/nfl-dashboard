@@ -1,4 +1,4 @@
-Converted the `⚡ Action:` filter in `render_prop_visualizer` from `st.selectbox` to `st.multiselect` with a combined regex pattern mask so users can select multiple action categories simultaneously (e.g., both `MAX BET` and `STRONG BET`).
+Converted all filter controls (`Matchup`, `Team`, `Position`, `Sportsbook`, `Prop Category`, and `Action`) in `render_prop_visualizer` to `st.multiselect` widgets with regex-safe multi-condition filtering, matching the clean multi-select functionality across the board.
 
 import streamlit as st
 import pandas as pd
@@ -719,18 +719,19 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
 
     f_col1, f_col2, f_col3, f_col4, f_col5, f_col6 = st.columns([1.2, 1, 1, 1, 1.2, 1.3])
     with f_col1:
-        matchup_list = ["All Matchups"] + sorted(combined_df[game_col].dropna().astype(str).unique().tolist()) if game_col else ["All Matchups"]
-        selected_matchup = st.selectbox("⚔️ Matchup:", matchup_list, key=f"m_{is_alt_mode}")
+        matchup_list = sorted(combined_df[game_col].dropna().astype(str).unique().tolist()) if game_col else []
+        selected_matchups = st.multiselect("⚔️ Matchup:", matchup_list, default=[], key=f"m_{is_alt_mode}", placeholder="All Matchups")
     with f_col2:
-        team_list = ["All Teams"] + sorted(combined_df[team_col].dropna().astype(str).unique().tolist()) if team_col else ["All Teams"]
-        selected_team = st.selectbox("🏈 Team:", team_list, key=f"t_{is_alt_mode}")
+        team_list = sorted(combined_df[team_col].dropna().astype(str).unique().tolist()) if team_col else []
+        selected_teams = st.multiselect("🏈 Team:", team_list, default=[], key=f"t_{is_alt_mode}", placeholder="All Teams")
     with f_col3:
-        selected_pos = st.selectbox("🎯 Position:", ["All Positions", "QB", "RB", "WR", "TE"], key=f"p_{is_alt_mode}")
+        pos_options = ["QB", "RB", "WR", "TE"]
+        selected_positions = st.multiselect("🎯 Position:", pos_options, default=[], key=f"p_{is_alt_mode}", placeholder="All Positions")
     with f_col4:
-        selected_book = st.selectbox("🎰 Sportsbook:", ["All Sportsbooks", "DraftKings", "FanDuel"], key=f"b_{is_alt_mode}")
+        book_options = ["DraftKings", "FanDuel"]
+        selected_books = st.multiselect("🎰 Sportsbook:", book_options, default=[], key=f"b_{is_alt_mode}", placeholder="All Sportsbooks")
     with f_col5:
         prop_categories = [
-            "All Props",
             "Passing Yards",
             "Pass Attempts",
             "Rushing Yards",
@@ -738,7 +739,7 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
             "Receiving Yards",
             "Receptions"
         ]
-        selected_prop_filter = st.selectbox("📊 Prop Category:", prop_categories, key=f"cat_{is_alt_mode}")
+        selected_prop_filters = st.multiselect("📊 Prop Category:", prop_categories, default=[], key=f"cat_{is_alt_mode}", placeholder="All Props")
     with f_col6:
         action_categories = (
             ["SGP ANCHOR", "SGP BOOSTER", "LADDER FLYER", "Solid Leg"]
@@ -748,14 +749,15 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
         selected_actions = st.multiselect("⚡ Action:", action_categories, default=[], key=f"act_{is_alt_mode}", placeholder="All Actions")
 
     filtered_df = combined_df.copy()
-    if game_col and selected_matchup != "All Matchups":
-        filtered_df = filtered_df[filtered_df[game_col].astype(str) == selected_matchup]
-    if team_col and selected_team != "All Teams":
-        filtered_df = filtered_df[filtered_df[team_col].astype(str) == selected_team]
-    if pos_col and selected_pos != "All Positions":
-        filtered_df = filtered_df[filtered_df[pos_col].astype(str).str.contains(selected_pos, case=False, na=False)]
-    if selected_book != "All Sportsbooks":
-        filtered_df = filtered_df[filtered_df["Book"].astype(str) == selected_book]
+    if game_col and selected_matchups:
+        filtered_df = filtered_df[filtered_df[game_col].astype(str).isin(selected_matchups)]
+    if team_col and selected_teams:
+        filtered_df = filtered_df[filtered_df[team_col].astype(str).isin(selected_teams)]
+    if pos_col and selected_positions:
+        pos_pattern = "|".join([re.escape(p) for p in selected_positions])
+        filtered_df = filtered_df[filtered_df[pos_col].astype(str).str.contains(pos_pattern, case=False, na=False)]
+    if selected_books:
+        filtered_df = filtered_df[filtered_df["Book"].astype(str).isin(selected_books)]
     if action_col and selected_actions:
         action_pattern = "|".join([re.escape(a) for a in selected_actions])
         filtered_df = filtered_df[filtered_df[action_col].astype(str).str.contains(action_pattern, case=False, na=False)]
@@ -858,18 +860,26 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
     raw_props_df = pd.DataFrame(prop_rows).drop_duplicates(subset=["Player", "Prop Label", "Vegas Line"])
     props_df = tag_best_line_advantages(raw_props_df)
 
-    if selected_prop_filter == "Passing Yards":
-        props_df = props_df[props_df["Prop Name"].str.contains("Pass Yds|Passing Yards", case=False, na=False)]
-    elif selected_prop_filter == "Pass Attempts":
-        props_df = props_df[props_df["Prop Name"].str.contains("Pass Att|Passing Attempts", case=False, na=False)]
-    elif selected_prop_filter == "Rushing Yards":
-        props_df = props_df[props_df["Prop Name"].str.contains("Rush Yds|Rushing Yards", case=False, na=False) & ~props_df["Prop Name"].str.contains(r"Rush\+Rec", case=False, na=False)]
-    elif selected_prop_filter == "Rush Attempts":
-        props_df = props_df[props_df["Prop Name"].str.contains("Rush Att|Carries|Rushing Attempts", case=False, na=False)]
-    elif selected_prop_filter == "Receiving Yards":
-        props_df = props_df[props_df["Prop Name"].str.contains("Rec Yds|Receiving Yards", case=False, na=False) & ~props_df["Prop Name"].str.contains(r"Rush\+Rec", case=False, na=False)]
-    elif selected_prop_filter == "Receptions":
-        props_df = props_df[props_df["Prop Name"].str.contains("Recs|Receptions", case=False, na=False)]
+    if selected_prop_filters:
+        cat_masks = []
+        for prop_cat in selected_prop_filters:
+            if prop_cat == "Passing Yards":
+                cat_masks.append(props_df["Prop Name"].str.contains("Pass Yds|Passing Yards", case=False, na=False))
+            elif prop_cat == "Pass Attempts":
+                cat_masks.append(props_df["Prop Name"].str.contains("Pass Att|Passing Attempts", case=False, na=False))
+            elif prop_cat == "Rushing Yards":
+                cat_masks.append(props_df["Prop Name"].str.contains("Rush Yds|Rushing Yards", case=False, na=False) & ~props_df["Prop Name"].str.contains(r"Rush\+Rec", case=False, na=False))
+            elif prop_cat == "Rush Attempts":
+                cat_masks.append(props_df["Prop Name"].str.contains("Rush Att|Carries|Rushing Attempts", case=False, na=False))
+            elif prop_cat == "Receiving Yards":
+                cat_masks.append(props_df["Prop Name"].str.contains("Rec Yds|Receiving Yards", case=False, na=False) & ~props_df["Prop Name"].str.contains(r"Rush\+Rec", case=False, na=False))
+            elif prop_cat == "Receptions":
+                cat_masks.append(props_df["Prop Name"].str.contains("Recs|Receptions", case=False, na=False))
+        if cat_masks:
+            combined_cat_mask = cat_masks[0]
+            for m in cat_masks[1:]:
+                combined_cat_mask = combined_cat_mask | m
+            props_df = props_df[combined_cat_mask]
 
     if props_df.empty:
         st.info("No props available under this filter.")

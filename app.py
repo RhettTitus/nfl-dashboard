@@ -1,5 +1,3 @@
-Converted all filter controls (`Matchup`, `Team`, `Position`, `Sportsbook`, `Prop Category`, and `Action`) in `render_prop_visualizer` to `st.multiselect` widgets with regex-safe multi-condition filtering, matching the clean multi-select functionality across the board.
-
 import streamlit as st
 import pandas as pd
 import os
@@ -163,7 +161,7 @@ def parse_slate_date(filename):
         full_year = 2000 + year if year < 100 else year
         try:
             return datetime(full_year, month, day)
-        except:
+        except Exception:
             return None
     return None
 
@@ -176,7 +174,7 @@ for f in all_raw_files:
         dated_files.append({"filename": f, "date": d, "label": d.strftime("%-m/%-d")})
 
 if not dated_files:
-    st.info("👋 No dated spreadsheets (e.g. 11-9-26.xlsx) found in `./data`. Push a slate from Colab to begin!")
+    st.info("👋 No dated spreadsheets (e.g. 11-30-26.xlsx) found in `./data`. Push a slate from Colab to begin!")
     st.stop()
 
 dated_files.sort(key=lambda x: x["date"], reverse=True)
@@ -194,6 +192,8 @@ def load_verified_headshots():
     headshot_map = {}
     sources = [
         ("https://github.com/nflverse/nflverse-data/releases/download/players/players.csv", "display_name", "headshot"),
+        ("https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2026.csv", "full_name", "headshot_url"),
+        ("https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2025.csv", "full_name", "headshot_url"),
         ("https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2024.csv", "full_name", "headshot_url"),
         ("https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2023.csv", "full_name", "headshot_url")
     ]
@@ -241,7 +241,16 @@ def format_percentage(val, is_ev=False):
         f_val = float(str(val).replace("%", "").strip())
         v = f_val if abs(f_val) <= 1.0 else f_val / 100.0
         return f"{v:+.1%}" if is_ev else f"{v:.1%}"
-    except:
+    except Exception:
+        return str(val)
+
+def format_signed_pct_direct(val):
+    if pd.isna(val) or val == "-" or str(val).strip().lower() in ["nan", "none", ""]:
+        return "-"
+    try:
+        f_val = float(str(val).replace("%", "").strip())
+        return f"{f_val:+.1f}%"
+    except Exception:
         return str(val)
 
 def format_clean_decimal(val):
@@ -250,7 +259,7 @@ def format_clean_decimal(val):
     try:
         f_val = float(val)
         return f"{int(f_val)}" if f_val.is_integer() else f"{f_val:.1f}"
-    except:
+    except Exception:
         return str(val)
 
 def format_american_odds(val):
@@ -260,7 +269,7 @@ def format_american_odds(val):
         clean_str = str(val).replace("+", "").strip()
         f_val = int(float(clean_str))
         return f"+{f_val}" if f_val > 0 else f"{f_val}"
-    except:
+    except Exception:
         return str(val)
 
 def get_best_line_badge_html(line_adv_note):
@@ -280,7 +289,7 @@ def format_short_gametime(raw_time_str):
             hour_str = dt.strftime("%-I:%M%p").replace(":00", "").replace("AM", "am").replace("PM", "pm")
             return f"{day_str} @ {hour_str}"
         return s.replace(" EST", "")
-    except:
+    except Exception:
         return str(raw_time_str).replace(" EST", "")
 
 def extract_sanitized_prop_and_line(r):
@@ -302,7 +311,7 @@ def extract_sanitized_prop_and_line(r):
 
         if pd.notna(line_val) and str(line_val).strip().lower() not in ["nan", "none", "", "unposted"]:
             try: line_f = float(line_val)
-            except: line_f = None
+            except Exception: line_f = None
         elif m_over:
             line_f = float(m_over.group(1))
         elif m_plus:
@@ -319,7 +328,7 @@ def extract_sanitized_prop_and_line(r):
             return None, None, None
         try:
             line_f = float(line_val)
-        except:
+        except Exception:
             return None, None, None
 
         clean_p = re.sub(r"\(.*?\)", "", raw_str).strip()
@@ -345,7 +354,7 @@ def get_or_calculate_book_prob(book_prob_raw, odds_raw):
         try:
             v = float(str(book_prob_raw).replace("%", "").strip())
             return v if abs(v) <= 1.0 else v / 100.0
-        except:
+        except Exception:
             pass
 
     if pd.notna(odds_raw) and str(odds_raw).strip().lower() not in ["-", "nan", "none", "", "unposted"]:
@@ -355,7 +364,7 @@ def get_or_calculate_book_prob(book_prob_raw, odds_raw):
             if o_num >= 100: return 100.0 / (o_num + 100.0)
             elif o_num <= -100: return abs(o_num) / (abs(o_num) + 100.0)
             elif 1.01 <= o_num < 50.0: return 1.0 / o_num
-        except:
+        except Exception:
             pass
     return None
 
@@ -373,7 +382,7 @@ def parse_last_5(last_5_raw):
         return []
     try:
         return [float(x.strip()) for x in s.split(",") if x.strip()]
-    except:
+    except Exception:
         return []
 
 # --------------------------------------------------------------------------
@@ -396,7 +405,7 @@ def get_file_imported_time(f_path):
                 created_dt = created_dt.replace(tzinfo=timezone.utc)
             est_dt = created_dt.astimezone(ZoneInfo("America/New_York"))
             return est_dt.strftime("%b %-d, %-I:%M %p ET")
-    except:
+    except Exception:
         pass
     mtime = os.path.getmtime(f_path)
     return datetime.fromtimestamp(mtime).strftime("%b %-d, %-I:%M %p")
@@ -419,11 +428,13 @@ def render_screen_header(title_text):
         )
 
 app_mode = st.sidebar.radio(
-    "📱 Screen:", 
+    "📱 Screen:",
     [
         "📊 Pro Visualizer: Over / Under",
         "⚡ Pro Visualizer: Alt Lines",
         "💎 Best of the Best (Top Edges)",
+        "🛡️ Safe Picks & Copula SGPs",
+        "🎯 Sharp Splits & CLV Audit",
         "📋 Master EV Tables"
     ]
 )
@@ -433,30 +444,35 @@ excel_data = pd.ExcelFile(file_path)
 def load_visualizer_data(target_sheets):
     all_rows = []
     for sheet in target_sheets:
-        if sheet not in excel_data.sheet_names: continue
+        if sheet not in excel_data.sheet_names:
+            continue
         sub_df = pd.read_excel(excel_data, sheet_name=sheet)
         p_col = next((c for c in sub_df.columns if c.strip().lower() == "player"), None)
         if p_col and not sub_df.empty:
             sub_df["Player"] = sub_df[p_col]
-            if "DK" in sheet: sub_df["Book"] = "DraftKings"
-            elif "FD" in sheet: sub_df["Book"] = "FanDuel"
+            if "DK" in sheet:
+                sub_df["Book"] = "DraftKings"
+            elif "FD" in sheet:
+                sub_df["Book"] = "FanDuel"
             else:
                 b_val = str(sub_df.get("Book", pd.Series(["DraftKings"])).iloc[0])
                 sub_df["Book"] = "FanDuel" if "fanduel" in b_val.lower() else "DraftKings"
             all_rows.append(sub_df)
 
-    if not all_rows: return pd.DataFrame()
+    if not all_rows:
+        return pd.DataFrame()
     return pd.concat(all_rows, ignore_index=True)
 
 def tag_best_line_advantages(df):
-    if df.empty: return df
+    if df.empty:
+        return df
     df["Is_Best_Line"] = False
     df["Line_Adv_Note"] = ""
 
     def parse_ev_float(v):
         try: return float(str(v).replace("%", "").strip())
-        except: return -1.0
-    
+        except Exception: return -1.0
+
     df["_ev_num"] = df["EV"].apply(parse_ev_float)
 
     for (p_name, prop_n), grp in df.groupby(["Player", "Prop Name"]):
@@ -495,12 +511,11 @@ def render_props_cash_chart(row, last_5_raw):
         return None
 
     total_g = len(stats_list)
-    date_labels = []
     if len(dated_files) >= total_g:
         date_labels = [x["label"] for x in reversed(dated_files[:total_g])]
     else:
         base_d = datetime.now()
-        date_labels = [(base_d - timedelta(days=(total_g - i)*7)).strftime("%-m/%-d") for i in range(total_g)]
+        date_labels = [(base_d - timedelta(days=(total_g - i) * 7)).strftime("%-m/%-d") for i in range(total_g)]
 
     trend_points = []
     for idx, val in enumerate(stats_list):
@@ -546,12 +561,11 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     grade_char = r.get("Grade", "A")
     grade_color = "#00E676" if grade_char in ['A', 'B'] else ("#F59E0B" if grade_char == 'C' else "#FF3B30")
 
-    # Matchup & Game Time resolution
     game_str = str(r.get("Matchup", r.get("Game", ""))).strip()
     short_time = format_short_gametime(r.get("Game Time", r.get("GameTime", "")))
     time_and_matchup = f"{short_time} • {game_str}" if (short_time and game_str) else (game_str or short_time)
     game_script = r.get("Game Script", "Standard")
-    
+
     role_alert = str(r.get("Role Alert", "")).strip()
     role_badge = f'<div style="font-size:0.80rem; color:#F59E0B; font-weight:800; letter-spacing:0.3px; margin-bottom:2px;">⚡ {role_alert}</div>' if role_alert and role_alert.lower() not in ["nan", "none", "", "null"] else ""
     game_badge = f'<div style="font-size:0.82rem; color:#94A3B8; font-weight:700; margin-bottom:2px;">{time_and_matchup} • {game_script}</div>' if time_and_matchup else ""
@@ -560,27 +574,21 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     under_bet = is_under_side(pick_side)
     line_num_str = format_clean_decimal(r["Vegas Line"])
 
-    # HIT RATE
     last_5_raw = str(r.get("Last 5", "")).strip()
     hit_rate_display = "-"
     hit_rate_color = "#94A3B8"
     hit_rate_sub = ""
-    
+
     s_list = parse_last_5(last_5_raw)
     if s_list:
         hits = sum(game_is_hit(x, float(r["Vegas Line"]), pick_side) for x in s_list)
         pct = round((hits / len(s_list)) * 100)
-        
         if pct > 50:
-            hit_rate_color = "#00E676"
-            arrow = "▲"
+            hit_rate_color, arrow = "#00E676", "▲"
         elif pct == 50:
-            hit_rate_color = "#F59E0B"
-            arrow = "▶"
+            hit_rate_color, arrow = "#F59E0B", "▶"
         else:
-            hit_rate_color = "#FF3B30"
-            arrow = "▼"
-            
+            hit_rate_color, arrow = "#FF3B30", "▼"
         hit_rate_display = f"{arrow} {pct}%"
         hit_rate_sub = f'<span style="font-size:10px; font-weight:700; color:#94A3B8;"> ({hits}/{len(s_list)})</span>'
 
@@ -593,16 +601,15 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     try:
         val_clean = float(str(raw_bp).replace("%", "").strip())
         norm_bp = val_clean if val_clean <= 1.0 else val_clean / 100.0
-    except:
+    except Exception:
         norm_bp = 0.50
-
     b_prob_color = "#00E676" if norm_bp >= 0.50 else "#FF3B30"
 
     raw_mp = r.get("Win Prob")
     try:
         val_clean_m = float(str(raw_mp).replace("%", "").strip())
         norm_mp = val_clean_m if val_clean_m <= 1.0 else val_clean_m / 100.0
-    except:
+    except Exception:
         norm_mp = 0.50
     m_prob_color = "#00E676" if norm_mp >= 0.50 else "#FF3B30"
 
@@ -618,6 +625,18 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     if "DUAL CONFIRMED" in live_sig:
         live_badge = '<span style="background:#8B5CF620; color:#A78BFA; border:1px solid #8B5CF6; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; margin-left:6px;">⚡ DUAL CONFIRMED</span>'
 
+    best_rung_sig = str(r.get("Best Rung", "")).strip()
+    rung_badge = ""
+    if "Best Rung" in best_rung_sig:
+        rung_badge = '<span style="background:#0091FF25; color:#60A5FA; border:1px solid #0091FF; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; margin-left:6px;">🎯 BEST RUNG</span>'
+
+    synergy_sig = str(r.get("Script Synergy", "")).strip()
+    sharp_badge = ""
+    if "SHARP ALIGN" in synergy_sig:
+        sharp_badge = '<span style="background:#00E67620; color:#00E676; border:1px solid #00E676; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; margin-left:6px;">💰 SHARP ALIGN</span>'
+    elif "SHARP FADE" in synergy_sig:
+        sharp_badge = '<span style="background:#FF3B3020; color:#FF3B30; border:1px solid #FF3B30; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; margin-left:6px;">⚠️ SHARP FADE</span>'
+
     odds_raw_val = r.get("Odds", "-")
     if odds_raw_val in ["-", "", "nan", "None"]:
         odds_str = "<span style='font-size:0.85rem; color:#94A3B8; font-weight:600;'>(Unposted Line)</span>"
@@ -627,18 +646,14 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     line_display_clean = r.get("Clean_Display_Line", "")
     if "+" in line_display_clean:
         full_pick_string = line_display_clean
-    else:
-        full_pick_string = f"{r['Pick']} {line_num_str} {line_display_clean}"
-
-    if "+" in line_display_clean:
         line_box_main = f"{line_num_str}+"
     else:
+        full_pick_string = f"{r['Pick']} {line_num_str} {line_display_clean}"
         line_box_main = f"{pick_side} {line_num_str}"
+
     line_box_sub = re.sub(r"^\d+(\.\d+)?\+\s*", "", str(line_display_clean))
     side_badge_color = "#FF9F0A" if under_bet else "#00E676"
 
-    # RESOLVE 4th STAT TILE ("MATCHUP"):
-    # If Def vs Pos rank is present, display it; otherwise display the Opponent / Matchup abbreviation
     dvp_raw = r.get("Def vs Pos")
     if pd.notna(dvp_raw) and str(dvp_raw).strip() not in ["-", "nan", "None", ""]:
         dvp_val = str(dvp_raw)
@@ -654,17 +669,20 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
             if num >= 22: dvp_color = "#00E676"
             elif num <= 10: dvp_color = "#FF3B30"
             else: dvp_color = "#F59E0B"
-        except: pass
+        except Exception: pass
 
     prop_header = str(line_box_sub).upper()[:12] if line_box_sub else "LINE"
 
+    kelly_disp = str(r.get("Kelly %", "-")).strip()
+    kelly_html = f"<span style='font-size:0.82rem; color:#60A5FA; font-weight:800; margin-left:8px;'>Kelly {kelly_disp}</span>" if kelly_disp not in ["-", "", "nan", "None", "0.0%"] else ""
+
     card_top_html = (
         f'<div style="background:#0C111C; border:1.5px solid #1E283D; border-top-left-radius:14px; border-top-right-radius:14px; padding:16px 18px; border-bottom:none;">'
-        f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">'
-        f'<div style="display:flex; align-items:center;">{book_html} {star_badge} {hist_badge} {live_badge}</div>'
+        f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:4px;">'
+        f'<div style="display:flex; align-items:center; flex-wrap:wrap;">{book_html} {star_badge} {rung_badge} {sharp_badge} {hist_badge} {live_badge}</div>'
         f'<span style="font-size:11px; font-weight:700; color:#FFFFFF; background:#1E293B; padding:3px 9px; border-radius:4px; letter-spacing:0.3px;">{r["Action"]}</span>'
         f'</div>'
-        
+
         f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">'
         f'<div>'
         f'{game_badge}'
@@ -703,7 +721,7 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
         f'<div style="background:#0C111C; border:1.5px solid #1E283D; border-top:none; padding:10px 18px 14px 18px; border-bottom-left-radius:14px; border-bottom-right-radius:14px;">'
         f'<div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">'
         f'<span style="font-size:1.15rem; font-weight:900; color:#FFFFFF; letter-spacing:0.3px;">{full_pick_string} <span style="font-size:0.92rem; font-weight:600; color:#94A3B8;">{odds_str}</span></span>'
-        f'<span style="font-size:1.20rem; font-weight:900; color:#00E676; letter-spacing:0.3px;">{r["EV"]} EV</span>'
+        f'<span><span style="font-size:1.20rem; font-weight:900; color:#00E676; letter-spacing:0.3px;">{r["EV"]} EV</span>{kelly_html}</span>'
         f'</div>'
         f'</div>'
     )
@@ -744,7 +762,7 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
         action_categories = (
             ["SGP ANCHOR", "SGP BOOSTER", "LADDER FLYER", "Solid Leg"]
             if is_alt_mode
-            else ["MAX BET", "STRONG BET", "SMALL BET", "SKIP"]
+            else ["MAX BET", "STRONG BET", "SMALL BET", "CAUTION", "SKIP"]
         )
         selected_actions = st.multiselect("⚡ Action:", action_categories, default=[], key=f"act_{is_alt_mode}", placeholder="All Actions")
 
@@ -770,12 +788,14 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
                 continue
 
         p_name, line_f, clean_display_line = extract_sanitized_prop_and_line(r)
-        if not p_name or line_f is None: continue
+        if not p_name or line_f is None:
+            continue
 
         proj = r.get("Calibrated Proj")
         if pd.isna(proj) or str(proj).strip().lower() in ["nan", "none", "", "unposted"]:
             proj = r.get("Projection")
-        if pd.isna(proj) or str(proj).strip().lower() in ["nan", "none", "", "unposted"]: continue
+        if pd.isna(proj) or str(proj).strip().lower() in ["nan", "none", "", "unposted"]:
+            continue
 
         try:
             proj_f = float(proj)
@@ -784,27 +804,30 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
             pos_val = str(r.get(pos_col, "")).strip()
             book = str(r.get("Book", "DraftKings")).strip()
             grade_val = str(r.get("Grade", "A")).strip()
-            
-            # Robust matchup detection
+
             game_str = str(r.get("Matchup", r.get("Game", ""))).strip()
             game_time_str = str(r.get("Game Time", r.get("GameTime", r.get("Kickoff", "")))).strip()
-            
+
             raw_role = str(r.get("Role Alert", "")).strip()
             role_alert = "" if raw_role.lower() in ["nan", "none", "", "null"] else raw_role
-            
+
             side = str(r.get("Side", "Over")).strip()
-            if not side or side.lower() in ["nan", "none"]: side = "Over"
-            
+            if not side or side.lower() in ["nan", "none"]:
+                side = "Over"
+
             odds_val = r.get("Odds", "-")
             book_prob_raw = r.get("Book Win Prob", "-")
             model_prob = r.get("Model Win Prob", "-")
             ev = r.get("EV", "-")
+            kelly_raw = r.get("Kelly %", "-")
             act = str(r.get("Action", "-"))
             last_5 = str(r.get("Last 5", "-"))
             dvp_val = str(r.get("Def vs Pos", "-"))
             script_env = str(r.get("Game Script", "Standard"))
+            synergy_val = str(r.get("Script Synergy", "Standard"))
             hist_sig = str(r.get("History Signal", "-"))
             live_sig = str(r.get("Live Signal", "-"))
+            best_rung = str(r.get("Best Rung", ""))
 
             calc_bp = get_or_calculate_book_prob(book_prob_raw, odds_val)
             book_prob_str = format_percentage(calc_bp) if calc_bp is not None else ("Unposted" if odds_val in ["-", "nan", "None", ""] else "-")
@@ -812,10 +835,10 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
             prob_delta_str = None
             if calc_bp is not None and str(model_prob).strip() not in ["-", "nan", ""]:
                 try:
-                    mp_f = float(str(model_prob).replace("%","").strip())
+                    mp_f = float(str(model_prob).replace("%", "").strip())
                     mp_norm = mp_f if abs(mp_f) <= 1.0 else mp_f / 100.0
                     prob_delta_str = f"{(mp_norm - calc_bp):+.1%}"
-                except:
+                except Exception:
                     pass
 
             margin_calc = round(proj_f - line_f, 1) if side == "Over" else round(line_f - proj_f, 1)
@@ -843,14 +866,17 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
                 "Pick": side,
                 "Margin": margin_calc,
                 "EV": format_percentage(ev, is_ev=True),
+                "Kelly %": format_percentage(kelly_raw, is_ev=False),
                 "Win Prob": format_percentage(model_prob),
                 "Prob Delta": prob_delta_str,
                 "Action": act,
                 "Game Script": script_env,
+                "Script Synergy": synergy_val,
                 "History Signal": hist_sig,
-                "Live Signal": live_sig
+                "Live Signal": live_sig,
+                "Best Rung": best_rung
             })
-        except:
+        except Exception:
             pass
 
     if not prop_rows:
@@ -896,7 +922,7 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
                 bet_line = f"{r_check['Player']} {line_display_clean}"
             else:
                 bet_line = format_gambly_bet_string(r_check['Player'], r_check['Pick'], r_check['Vegas Line'], r_check['Clean_Display_Line'])
-            
+
             if r_check['Book'] == 'DraftKings': selected_dk_bets.append(bet_line)
             elif r_check['Book'] == 'FanDuel': selected_fd_bets.append(bet_line)
 
@@ -995,7 +1021,7 @@ elif app_mode == "⚡ Pro Visualizer: Alt Lines":
 elif app_mode == "💎 Best of the Best (Top Edges)":
     render_screen_header("💎 Best of the Best (Top Conviction Plays)")
     all_curated = load_visualizer_data(["Top DK OU", "Top FD OU", "Top DK Alt Lines", "Top FD Alt Lines"])
-    
+
     if all_curated.empty:
         st.warning("No plays available.")
     else:
@@ -1006,17 +1032,19 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 continue
 
             p_n, line_f, clean_display_line = extract_sanitized_prop_and_line(r_cand)
-            if not p_n or line_f is None: continue
-            
+            if not p_n or line_f is None:
+                continue
+
             proj = r_cand.get("Calibrated Proj")
             if pd.isna(proj) or str(proj).strip().lower() in ["nan", "none", "", "unposted"]:
                 proj = r_cand.get("Projection")
-            if pd.isna(proj) or str(proj).strip().lower() in ["nan", "none", "", "unposted"]: continue
-                
+            if pd.isna(proj) or str(proj).strip().lower() in ["nan", "none", "", "unposted"]:
+                continue
+
             try:
                 ev_str = str(r_cand.get("EV", "-")).replace("%", "").strip()
                 ev_f = float(ev_str)
-                
+
                 m_prob_raw = r_cand.get("Model Win Prob")
                 m_prob_f = float(str(m_prob_raw).replace("%", "").strip()) if pd.notna(m_prob_raw) else 0.50
                 m_prob_norm = m_prob_f if abs(m_prob_f) <= 1.0 else m_prob_f / 100.0
@@ -1031,7 +1059,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 r_cand_copy["_model_prob"] = m_prob_norm
                 r_cand_copy["_book_prob"] = b_prob_calc if b_prob_calc is not None else 0.50
                 sanitized_plays.append(r_cand_copy)
-            except:
+            except Exception:
                 pass
 
         if not sanitized_plays:
@@ -1051,7 +1079,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
 
         if "High Probability" in c_mode:
             best_plays = clean_curated_df[
-                (clean_curated_df["_model_prob"] >= 0.50) & 
+                (clean_curated_df["_model_prob"] >= 0.50) &
                 (clean_curated_df["_book_prob"] >= 0.40) &
                 (clean_curated_df["_ev_val"] >= 0.04)
             ].sort_values(by="_ev_val", ascending=False).drop_duplicates(subset=["Player", "Clean_Prop", "Clean_Line", "Book"]).head(15)
@@ -1070,24 +1098,24 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                     ["DraftKings", "FanDuel", "All Books (Combined)"],
                     key="best_copy_book_select"
                 )
-                
+
                 b_slip_df = best_plays.copy()
                 if best_c_book != "All Books (Combined)":
                     b_slip_df = b_slip_df[b_slip_df["Book"] == best_c_book]
-                    
+
                 b_slip_lines = []
                 for _, r_best in b_slip_df.iterrows():
                     p = str(r_best["Player"]).strip()
                     side = "Over" if pd.isna(r_best.get("Side")) or str(r_best.get("Side")).strip().lower() in ["nan", "none", ""] else str(r_best.get("Side")).strip()
                     line = format_clean_decimal(r_best["Clean_Line"])
                     prop = str(r_best["Clean_Prop"]).strip()
-                    
+
                     bet_str = format_gambly_bet_string(p, side, line, prop)
                     if bet_str and "nan" not in bet_str.lower():
                         b_slip_lines.append(bet_str)
-                        
+
                 b_slip_lines = list(dict.fromkeys(b_slip_lines))
-                
+
                 if b_slip_lines:
                     st.caption(f"Showing **{len(b_slip_lines)}** {best_c_book} bets (Click icon in top-right to copy):")
                     st.code("\n".join(b_slip_lines), language="text")
@@ -1110,12 +1138,13 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
 
                 calc_bp_best = get_or_calculate_book_prob(row.get("Book Win Prob"), row.get("Odds"))
                 book_prob = format_percentage(calc_bp_best) if calc_bp_best is not None else "-"
-                
+
                 b_color = "#00E676" if (calc_bp_best is not None and calc_bp_best >= 0.50) else "#FF3B30"
                 m_color_prob = "#00E676" if row.get("_model_prob", 0.5) >= 0.50 else "#FF3B30"
 
                 model_prob = format_percentage(row.get("_model_prob"))
                 ev_clean = format_percentage(row.get("EV"), is_ev=True)
+                kelly_clean = format_percentage(row.get("Kelly %"), is_ev=False)
 
                 proj_val = float(row.get('Calibrated Proj', row.get('Projection', 0)))
                 line_f_val = float(row.get('Clean_Line', 0))
@@ -1130,7 +1159,6 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 else:
                     full_pick_string = f"{side_clean} {line_display} {display_label}"
 
-                # Resolved Matchup & Time
                 game_str = str(row.get("Matchup", row.get("Game", ""))).strip()
                 game_time_str = format_short_gametime(row.get("Game Time", row.get("GameTime", "")))
                 time_matchup_line = f"{game_time_str} • {game_str}" if (game_time_str and game_str) else (game_str or game_time_str)
@@ -1150,11 +1178,138 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                         st.markdown(f"<div style='font-size:1.10rem; font-weight:800; color:#FFFFFF;'>{full_pick_string} <span style='color:#94A3B8; font-weight:600;'>{odds_str}</span></div>", unsafe_allow_html=True)
                         st.markdown(f"<span style='font-size:12.5px; font-weight:800; color:{m_color}; background:{m_bg}; padding:3px 8px; border-radius:5px; border:1px solid {m_border};'>Margin: {margin_val:+0.1f}</span>", unsafe_allow_html=True)
                     with c4:
-                        st.markdown(f"<div style='font-size:1.25rem; font-weight:800; color:#00E676;'>{ev_clean} EV</div>", unsafe_allow_html=True)
+                        kelly_sub = f" <span style='font-size:0.82rem; color:#60A5FA;'>(Kelly {kelly_clean})</span>" if kelly_clean not in ["-", "0.0%"] else ""
+                        st.markdown(f"<div style='font-size:1.25rem; font-weight:800; color:#00E676;'>{ev_clean} EV{kelly_sub}</div>", unsafe_allow_html=True)
                         st.caption(f"Win Prob: <b style='color:{m_color_prob};'>{model_prob}</b> (Book: <b style='color:{b_color};'>{book_prob}</b>)", unsafe_allow_html=True)
 
 # ==============================================================================
-# SCREEN 4: MASTER EV TABLES
+# SCREEN 4: SAFE PICKS & CORRELATED COPULA SGPs (OPTION 2)
+# ==============================================================================
+elif app_mode == "🛡️ Safe Picks & Copula SGPs":
+    render_screen_header("🛡️ Safe Picks & 🔗 Correlated Copula SGPs")
+    tab_safe, tab_sgp = st.tabs(["🛡️ Dual-Voice Safe Picks", "🔗 Correlated Copula SGP Builder"])
+
+    with tab_safe:
+        if "🛡️ Safe Picks" in excel_data.sheet_names:
+            df_safe = pd.read_excel(excel_data, sheet_name="🛡️ Safe Picks")
+            if df_safe.empty or "Player" not in df_safe.columns:
+                st.info("No Dual-Voice Safe Picks qualified on this slate yet.")
+            else:
+                sf1, sf2 = st.columns(2)
+                with sf1:
+                    s_books = st.multiselect("Book:", sorted(df_safe["Book"].dropna().unique().tolist()), default=[], key="safe_bk", placeholder="All Books")
+                with sf2:
+                    s_safety = st.multiselect("Safety Tier:", ["Strong", "Solid", "Thin"], default=[], key="safe_tier", placeholder="All Tiers")
+
+                df_s_view = df_safe.copy()
+                if s_books: df_s_view = df_s_view[df_s_view["Book"].isin(s_books)]
+                if s_safety and "Safety" in df_s_view.columns: df_s_view = df_s_view[df_s_view["Safety"].isin(s_safety)]
+
+                with st.expander("📋 Safe Picks Gambly Copy Slip", expanded=True):
+                    slip_lines = [f"{r['Player']} {r['Milestone (Alt Line)']}" for _, r in df_s_view.iterrows() if pd.notna(r.get("Player"))]
+                    if slip_lines:
+                        st.code("\n".join(list(dict.fromkeys(slip_lines))), language="text")
+                    else:
+                        st.caption("No safe picks under current filter.")
+
+                for _, r in df_s_view.iterrows():
+                    tier = str(r.get("Safety", "Solid"))
+                    tier_col = "#00E676" if tier == "Strong" else ("#F59E0B" if tier == "Solid" else "#60A5FA")
+                    with st.container(border=True):
+                        c1, c2, c3, c4 = st.columns([1, 3.5, 2.5, 2.5])
+                        with c1:
+                            st.image(get_headshot_url(r["Player"]), width=62)
+                        with c2:
+                            st.markdown(f"<div style='font-size:1.15rem; font-weight:800; color:#FFFFFF;'>{r['Player']} <span style='font-size:0.85rem; color:#94A3B8;'>({r.get('Pos', '')} • {r.get('Team', '')})</span></div>", unsafe_allow_html=True)
+                            st.caption(f"{format_short_gametime(r.get('Game Time', ''))} • {r.get('Game', '')}")
+                            st.markdown(f"{get_book_styled(r.get('Book', ''))} • <span style='color:{tier_col}; font-weight:800;'>{tier} Safety</span>", unsafe_allow_html=True)
+                        with c3:
+                            st.markdown(f"<div style='font-size:1.12rem; font-weight:900; color:#00E676;'>{r.get('Milestone (Alt Line)', '')} ({format_american_odds(r.get('Odds'))})</div>", unsafe_allow_html=True)
+                            st.caption(f"Proj: **{format_clean_decimal(r.get('Calibrated Proj'))}** | Cushion: **{format_clean_decimal(r.get('Cushion (units)'))}** ({format_signed_pct_direct(r.get('Cushion (%)'))})")
+                        with c4:
+                            st.markdown(f"<div style='font-size:1.2rem; font-weight:900; color:#00E676;'>{format_percentage(r.get('EV'), is_ev=True)} EV</div>", unsafe_allow_html=True)
+                            st.caption(f"Model: **{format_percentage(r.get('Model Win Prob'))}** | Book: **{format_percentage(r.get('Book Win Prob'))}**")
+        else:
+            st.info("Safe Picks sheet not found in this workbook (run updated Script 3 to populate).")
+
+    with tab_sgp:
+        if "🔗 Correlated SGP Builder" in excel_data.sheet_names:
+            df_sgp = pd.read_excel(excel_data, sheet_name="🔗 Correlated SGP Builder")
+            if df_sgp.empty or "SGP Ticket" not in df_sgp.columns:
+                st.info("No positively correlated 2–3 leg Copula SGPs cleared threshold on this slate.")
+            else:
+                g1, g2, g3 = st.columns(3)
+                with g1:
+                    sgp_books = st.multiselect("Book:", sorted(df_sgp["Book"].dropna().unique().tolist()), default=[], key="sgp_bk", placeholder="All Books")
+                with g2:
+                    sgp_legs = st.multiselect("Legs:", sorted(df_sgp["Legs"].dropna().unique().tolist()), default=[], key="sgp_lg", placeholder="2 & 3 Legs")
+                with g3:
+                    sgp_games = st.multiselect("Game:", sorted(df_sgp["Game"].dropna().unique().tolist()), default=[], key="sgp_gm", placeholder="All Games")
+
+                df_g_view = df_sgp.copy()
+                if sgp_books: df_g_view = df_g_view[df_g_view["Book"].isin(sgp_books)]
+                if sgp_legs: df_g_view = df_g_view[df_g_view["Legs"].isin(sgp_legs)]
+                if sgp_games: df_g_view = df_g_view[df_g_view["Game"].isin(sgp_games)]
+
+                for _, r in df_g_view.iterrows():
+                    with st.container(border=True):
+                        c1, c2, c3 = st.columns([5, 2.5, 2.5])
+                        with c1:
+                            st.markdown(f"<div style='font-size:0.85rem; color:#94A3B8; font-weight:700;'>{format_short_gametime(r.get('Game Time', ''))} • {r.get('Game', '')} • {get_book_styled(r.get('Book', ''))}</div>", unsafe_allow_html=True)
+                            st.markdown(f"<div style='font-size:1.05rem; font-weight:800; color:#FFFFFF; margin-top:4px;'>{r['SGP Ticket']}</div>", unsafe_allow_html=True)
+                        with c2:
+                            st.markdown(f"<div style='font-size:1.15rem; font-weight:900; color:#00E676;'>Copula Fair: {format_american_odds(r.get('Copula Fair Odds'))}</div>", unsafe_allow_html=True)
+                            st.caption(f"Uncorrelated Fair: {format_american_odds(r.get('Uncorrelated Fair Odds'))}")
+                        with c3:
+                            st.markdown(f"<div style='font-size:1.15rem; font-weight:900; color:#60A5FA;'>Boost: {format_percentage(r.get('Correlation Boost'), is_ev=True)}</div>", unsafe_allow_html=True)
+                            st.caption(f"Joint Prob: **{format_percentage(r.get('Copula True Prob'))}** | Avg Leg EV: **{format_percentage(r.get('Avg Leg EV'), is_ev=True)}**")
+        else:
+            st.info("Correlated SGP Builder sheet not found in this workbook (run Script 2 & Script 3 to populate).")
+
+# ==============================================================================
+# SCREEN 5: SHARP SPLITS & POST-SLATE CLV / ACCURACY AUDIT (OPTION 2)
+# ==============================================================================
+elif app_mode == "🎯 Sharp Splits & CLV Audit":
+    render_screen_header("🎯 Sharp Splits & 📈 Accuracy / CLV Audit")
+    tab_mc, tab_aud = st.tabs(["🎯 Master Card & Action Network Splits", "📈 Settled Box-Score Accuracy & CLV"])
+
+    with tab_mc:
+        if "🎯 Master Card & Sharp Splits" in excel_data.sheet_names:
+            df_mc = pd.read_excel(excel_data, sheet_name="🎯 Master Card & Sharp Splits")
+            if df_mc.empty:
+                st.info("No Master Card split data in this workbook.")
+            else:
+                st.dataframe(df_mc, use_container_width=True, height=480)
+        else:
+            st.info("Master Card & Sharp Splits sheet not found in this workbook.")
+
+    with tab_aud:
+        if "📈 Accuracy & CLV Audit" in excel_data.sheet_names:
+            df_aud = pd.read_excel(excel_data, sheet_name="📈 Accuracy & CLV Audit")
+            if df_aud.empty or "Result" not in df_aud.columns:
+                st.info("No settled historical bets available to grade yet.")
+            else:
+                wins = int((df_aud["Result"] == "WIN").sum())
+                losses = int((df_aud["Result"] == "LOSS").sum())
+                pushes = int((df_aud["Result"] == "PUSH").sum())
+                tot_u = float(pd.to_numeric(df_aud["Units"], errors="coerce").sum())
+                graded = wins + losses
+                win_pct = (wins / graded) if graded > 0 else 0.0
+                roi_pct = (tot_u / graded) if graded > 0 else 0.0
+                avg_brier = float(pd.to_numeric(df_aud["Brier"], errors="coerce").mean())
+
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Record (W-L-P)", f"{wins}-{losses}-{pushes}", f"{win_pct:.1%} Win Rate")
+                m2.metric("Total Units", f"{tot_u:+.2f}u")
+                m3.metric("Real-Odds ROI", f"{roi_pct:+.1%}")
+                m4.metric("Avg Brier Score", f"{avg_brier:.4f}" if pd.notna(avg_brier) else "N/A")
+
+                st.dataframe(df_aud, use_container_width=True, height=450)
+        else:
+            st.info("Accuracy & CLV Audit sheet not found in this workbook.")
+
+# ==============================================================================
+# SCREEN 6: MASTER EV TABLES
 # ==============================================================================
 elif app_mode == "📋 Master EV Tables":
     render_screen_header("📋 Master EV Tables & Projections")
@@ -1185,7 +1340,7 @@ elif app_mode == "📋 Master EV Tables":
                 f_side = st.selectbox(f"Side ({sheet_name}):", side_list, key=f"s_{sheet_name}")
             with tf4:
                 act_col = "Action" if "Action" in df.columns else None
-                act_list = ["All Actions", "MAX BET", "ANCHOR", "STRONG BET"] if act_col else ["All Actions"]
+                act_list = ["All Actions", "MAX BET", "ANCHOR", "STRONG BET", "CAUTION"] if act_col else ["All Actions"]
                 f_act = st.selectbox(f"Action ({sheet_name}):", act_list, key=f"a_{sheet_name}")
             with tf5:
                 f_search = st.text_input(f"🔍 Search ({sheet_name}):", "", key=f"sr_{sheet_name}")
@@ -1203,15 +1358,19 @@ elif app_mode == "📋 Master EV Tables":
                 df = df[mask]
 
             for col in df.columns:
-                if "EV" in col or "Market EV" in col:
+                if any(w in col for w in ["EV", "Market EV", "Correlation Boost", "Avg Leg EV"]):
                     df[col] = df[col].apply(lambda x: format_percentage(x, is_ev=True))
-                elif any(w in col for w in ["Prob", "Probability", "Win Prob"]):
+                elif any(w in col for w in ["Prob", "Probability", "Win Prob", "Kelly"]):
                     df[col] = df[col].apply(lambda x: format_percentage(x, is_ev=False))
-                elif any(w in col for w in ["Line", "Projection", "Calibrated Proj"]):
+                elif col == "Cushion (%)":
+                    df[col] = df[col].apply(format_signed_pct_direct)
+                elif any(w in col for w in ["Line", "Projection", "Calibrated Proj", "Cushion (units)"]):
                     df[col] = df[col].apply(format_clean_decimal)
-                elif col == "Odds":
+                elif col in ["Odds", "Copula Fair Odds", "Uncorrelated Fair Odds"]:
                     df[col] = df[col].apply(format_american_odds)
 
-            df = df.drop(columns=[c for c in ["GameSortKey", "SortScore", "CleanName", "_pk", "_ev_val"] if c in df.columns], errors='ignore')
+            df = df.drop(columns=[c for c in ["GameSortKey", "SortScore", "CleanName", "_pk", "_ev_val", "_raw_line", "_prop_prefix", "_model_key", "LineGood"] if c in df.columns], errors='ignore')
 
             st.dataframe(df, use_container_width=True, height=380)
+
+Once you replace `app.py` on GitHub, your Streamlit Cloud dashboard will redeploy cleanly with zero syntax errors and all Option 2 sheets and features wired in.

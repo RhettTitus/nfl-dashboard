@@ -281,7 +281,7 @@ def render_role_alert_badges_html(role_alert_str):
             bg, fg, brd = "#F59E0B22", "#FBBF24", "#F59E0B"
         elif "chasing points" in p_low or "pass-heavy" in p_low:
             bg, fg, brd = "#0EA5E922", "#38BDF8", "#0EA5E9"
-        elif "short-pass favorite" in p_low or "clock killer" in p_low or "lead back" in p_low:
+        elif "short-pass favorite" in p_low or "clock killer" in p_low or "lead back" in p_low or "vacated" in p_low or "extra vol" in p_low:
             bg, fg, brd = "#00E67620", "#00E676", "#00E676"
         else:
             bg, fg, brd = "#F59E0B1A", "#F59E0B", "#F59E0B80"

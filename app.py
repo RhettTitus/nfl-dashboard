@@ -509,7 +509,7 @@ def tag_best_line_advantages(df):
 
     return df
 
-# PROPS.CASH ADAPTIVE CHART
+# PROPS.CASH ADAPTIVE CHART (LABELED L1 to L5 CHRONOLOGICALLY)
 def render_props_cash_chart(row, last_5_raw):
     primary_line = float(row["Vegas Line"])
     side = str(row.get("Pick", "Over")).strip()
@@ -520,16 +520,12 @@ def render_props_cash_chart(row, last_5_raw):
         return None
 
     total_g = len(stats_list)
-    date_labels = []
-    if len(dated_files) >= total_g:
-        date_labels = [x["label"] for x in reversed(dated_files[:total_g])]
-    else:
-        base_d = datetime.now()
-        date_labels = [(base_d - timedelta(days=(total_g - i)*7)).strftime("%-m/%-d") for i in range(total_g)]
+    # L1 = oldest of last 5, L5 = most recent game
+    date_labels = [f"L{i+1}" for i in range(total_g)]
 
     trend_points = []
     for idx, val in enumerate(stats_list):
-        d_str = date_labels[idx] if idx < len(date_labels) else f"G{idx+1}"
+        d_str = date_labels[idx]
         trend_points.append({"Date": d_str, "Value": val})
 
     t_df = pd.DataFrame(trend_points)
@@ -730,6 +726,7 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     st.markdown(card_bot_html, unsafe_allow_html=True)
     st.checkbox(f"➕ Add to {r['Book']} Slip", key=chk_key)
 
+# MASTER VISUALIZER WITH RESILIENT MATCHUP & CATEGORY FILTERS
 def render_prop_visualizer(combined_df, is_alt_mode=False):
     team_col = next((c for c in ["Team", "team"] if c in combined_df.columns), None)
     pos_col = next((c for c in ["Pos", "Position"] if c in combined_df.columns), None)
@@ -1174,7 +1171,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                         st.markdown(f"<span style='font-size:12.5px; font-weight:800; color:{m_color}; background:{m_bg}; padding:3px 8px; border-radius:5px; border:1px solid {m_border};'>Margin: {margin_val:+0.1f}</span>", unsafe_allow_html=True)
                     with c4:
                         st.markdown(f"<div style='font-size:1.25rem; font-weight:800; color:#00E676;'>{ev_clean} EV</div>", unsafe_allow_html=True)
-                        st.caption(f"Win Prob: <b style='color:{m_color_prob};'>{model_prob}</b> (Book: <b style='color:{b_color};'>{book_prob}</b>)", unsafe_allow_html=True)
+                        st.caption(f"Win Prob: <b style='color:{m_color_prob};'>{model_prob}</b> (Book: <b style='color:{b_color};'>{book_prob}</b>)")
 
 # ==============================================================================
 # SCREEN 4: SUNDAY ROUND ROBIN (1 BEST RECEPTION PER GAME)
@@ -1463,7 +1460,7 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
                         st.markdown(f"📌 {prop_n} [{book_s}] &nbsp;|&nbsp; Grade: <b style='color:{grade_col};'>{grade_char}</b> &nbsp;|&nbsp; <span style='color:#38BDF8; font-weight:700;'>Score: {row['_rr_score']}</span>", unsafe_allow_html=True)
                         st.caption(f"Why Picked: {row['_rr_reasons']} • Action: `{row.get('Action', 'STRONG BET')}`")
                     with c3:
-                        st.markdown(f"<div style='font-size:1.15rem; font-weight:900; color:#FFFFFF;'>{full_pick_string} <span style='color:#94A3B8; font-weight:600;'>{odds_str}</span></div>", unsafe_allow_html=True)
+                        st.markdown(f"<div style='font-size:1.15rem; font-weight:900; color:#FFFFFF;'>{full_pick_string} <span style='color:#00E676; font-weight:600;'>{odds_str}</span></div>", unsafe_allow_html=True)
                         st.markdown(f"<span style='font-size:12.5px; font-weight:800; color:{m_color}; background:{m_bg}; padding:3px 8px; border-radius:5px; border:1px solid {m_border};'>Proj: {format_clean_decimal(proj_val)} (Margin: {margin_val:+0.1f})</span>", unsafe_allow_html=True)
                         if l5_badge:
                             st.markdown(f"<div style='font-size:0.80rem; margin-top:6px;'>{l5_badge}</div>", unsafe_allow_html=True)

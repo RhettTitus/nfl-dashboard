@@ -279,12 +279,12 @@ def render_role_alert_badges_html(role_alert_str):
             bg, fg, brd = "#FF3B3022", "#FF6B6B", "#FF3B30"
         elif "trailing script risk" in p_low:
             bg, fg, brd = "#F59E0B22", "#FBBF24", "#F59E0B"
-        elif "chasing points" in p_low or "pass-heavy" in p_low:
-            bg, fg, brd = "#0EA5E922", "#38BDF8", "#0EA5E9"
-        elif "short-pass favorite" in p_low or "clock killer" in p_low or "lead back" in p_low or "vacated" in p_low or "extra vol" in p_low:
+        elif "chasing points" in p_low or "pass-heavy" in p_low or "vacated" in p_low or "extra vol" in p_low:
+            bg, fg, brd = "#00E67620", "#00E676", "#00E676"
+        elif "short-pass favorite" in p_low or "clock killer" in p_low or "lead back" in p_low:
             bg, fg, brd = "#00E67620", "#00E676", "#00E676"
         else:
-            bg, fg, brd = "#F59E0B1A", "#F59E0B", "#F59E0B80"
+            bg, fg, brd = "#00E67620", "#00E676", "#00E676"
         pills.append(
             f'<span style="display:inline-block; background:{bg}; color:{fg}; border:1px solid {brd}; '
             f'padding:2px 8px; border-radius:6px; font-size:0.74rem; font-weight:800; letter-spacing:0.2px; '
@@ -571,7 +571,6 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     grade_char = r.get("Grade", "A")
     grade_color = "#00E676" if grade_char in ['A', 'B'] else ("#F59E0B" if grade_char == 'C' else "#FF3B30")
 
-    # Matchup & Game Time resolution
     game_str = str(r.get("Matchup", r.get("Game", ""))).strip()
     short_time = format_short_gametime(r.get("Game Time", r.get("GameTime", "")))
     time_and_matchup = f"{short_time} • {game_str}" if (short_time and game_str) else (game_str or short_time)
@@ -584,7 +583,6 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     under_bet = is_under_side(pick_side)
     line_num_str = format_clean_decimal(r["Vegas Line"])
 
-    # HIT RATE
     last_5_raw = str(r.get("Last 5", "")).strip()
     hit_rate_display = "-"
     hit_rate_color = "#94A3B8"
@@ -661,8 +659,6 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     line_box_sub = re.sub(r"^\d+(\.\d+)?\+\s*", "", str(line_display_clean))
     side_badge_color = "#FF9F0A" if under_bet else "#00E676"
 
-    # RESOLVE 4th STAT TILE ("MATCHUP"):
-    # If Def vs Pos rank is present, display it; otherwise display the Opponent / Matchup abbreviation
     dvp_raw = r.get("Def vs Pos")
     if pd.notna(dvp_raw) and str(dvp_raw).strip() not in ["-", "nan", "None", ""]:
         dvp_val = str(dvp_raw)
@@ -734,7 +730,6 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     st.markdown(card_bot_html, unsafe_allow_html=True)
     st.checkbox(f"➕ Add to {r['Book']} Slip", key=chk_key)
 
-# MASTER VISUALIZER WITH RESILIENT MATCHUP & CATEGORY FILTERS
 def render_prop_visualizer(combined_df, is_alt_mode=False):
     team_col = next((c for c in ["Team", "team"] if c in combined_df.columns), None)
     pos_col = next((c for c in ["Pos", "Position"] if c in combined_df.columns), None)
@@ -810,7 +805,6 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
             book = str(r.get("Book", "DraftKings")).strip()
             grade_val = str(r.get("Grade", "A")).strip()
             
-            # Robust matchup detection
             game_str = str(r.get("Matchup", r.get("Game", ""))).strip()
             game_time_str = str(r.get("Game Time", r.get("GameTime", r.get("Kickoff", "")))).strip()
             
@@ -1157,7 +1151,6 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 else:
                     full_pick_string = f"{side_clean} {line_display} {display_label}"
 
-                # Resolved Matchup & Time
                 game_str = str(row.get("Matchup", row.get("Game", ""))).strip()
                 game_time_str = format_short_gametime(row.get("Game Time", row.get("GameTime", "")))
                 time_matchup_line = f"{game_time_str} • {game_str}" if (game_time_str and game_str) else (game_str or game_time_str)
@@ -1281,7 +1274,6 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
                 s_list = parse_last_5(last_5_raw)
                 l5_rate = (sum(game_is_hit(x, float(line_f), side_clean) for x in s_list) / len(s_list)) if s_list else 0.50
 
-                # Composite Round Robin Conviction Score
                 reasons = []
                 score = (m_prob_norm * 100.0) + (min(ev_f, 0.30) * 80.0)
                 if grade_val == "A":
@@ -1337,7 +1329,7 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
                 r_cand_copy["Clean_Line"] = line_f
                 r_cand_copy["_ev_val"] = ev_f
                 r_cand_copy["_model_prob"] = m_prob_norm
-                r_cand_copy["_book_prob"] = b_prob_calc if b_prob_calc is not None else 0.50
+                r_cand_copy["_book_prob"] = b_prob_calc if b_prob_calc is not None else 0.5
                 r_cand_copy["_rr_score"] = round(score, 1)
                 r_cand_copy["_rr_reasons"] = " • ".join(reasons) if reasons else "Model + EV Leader"
                 r_cand_copy["_side_clean"] = side_clean
@@ -1358,7 +1350,6 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
             else:
                 best_per_game.sort_values(by=["Game Time", "Game"], ascending=[True, True], inplace=True)
 
-            # Build Gambly Copy-Paste Slip from checked games (all checked ON by default)
             rr_slip_lines = []
             checked_probs = []
             for _, r_rr in best_per_game.iterrows():

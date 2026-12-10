@@ -392,11 +392,12 @@ def extract_sanitized_prop_and_line(r):
         display_label = f"{int(line_f) if line_f.is_integer() else line_f}+ {pure_prop}"
         return pure_prop, line_f, display_label
     else:
-        if pd.isna(line_val) or str(line_val).strip().lower() in ["nan", "none", "", "unposted"]:
-            return None, None, None
-        try:
-            line_f = float(line_val)
-        except:
+        if pd.isna(line_val) or str(line_val).strip().lower() not in ["nan", "none", "", "unposted"]:
+            try:
+                line_f = float(line_val)
+            except:
+                return None, None, None
+        else:
             return None, None, None
 
         clean_p = re.sub(r"\(.*?\)", "", raw_str).strip()
@@ -872,6 +873,20 @@ def render_prop_visualizer(combined_df, is_alt_mode=False):
             odds_check = str(r.get("Odds", "-")).strip()
             if odds_check in ["-", "", "nan", "None"]:
                 continue
+            try:
+                odds_num_chk = float(odds_check.replace("+", "").strip())
+                if odds_num_chk > 180:
+                    continue
+            except:
+                continue
+            try:
+                mp_chk_raw = r.get("Model Win Prob")
+                mp_chk_f = float(str(mp_chk_raw).replace("%", "").strip())
+                mp_chk_norm = mp_chk_f if abs(mp_chk_f) <= 1.0 else mp_chk_f / 100.0
+                if mp_chk_norm < 0.45:
+                    continue
+            except:
+                pass
 
         p_name, line_f, clean_display_line = extract_sanitized_prop_and_line(r)
         if not p_name or line_f is None: continue
@@ -1110,6 +1125,11 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
             if odds_str_check in ["-", "", "nan", "None"]:
                 continue
 
+            act_up = str(r_cand.get("Action", "")).upper()
+            if "SKIP" in act_up or "CAUTION" in act_up:
+                continue
+
+            is_alt_row = pd.notna(r_cand.get("Milestone (Alt Line)")) and pd.isna(r_cand.get("Prop"))
             p_n, line_f, clean_display_line = extract_sanitized_prop_and_line(r_cand)
             if not p_n or line_f is None: continue
             
@@ -1135,6 +1155,9 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 r_cand_copy["_ev_val"] = ev_f
                 r_cand_copy["_model_prob"] = m_prob_norm
                 r_cand_copy["_book_prob"] = b_prob_calc if b_prob_calc is not None else 0.50
+                r_cand_copy["_is_alt"] = is_alt_row
+                r_cand_copy["_is_dual"] = "DUAL CONFIRMED" in str(r_cand.get("Live Signal", "")).upper()
+                r_cand_copy["_grade"] = str(r_cand.get("Grade", "B")).strip().upper()
                 sanitized_plays.append(r_cand_copy)
             except:
                 pass
@@ -1148,23 +1171,29 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
         c_mode = st.radio(
             "Filter Conviction Style:",
             [
-                "🛡️ High Probability Value (Win Prob ≥ 50%) — Best for Straight Bets & Parlays",
-                "🚀 Plus-Money Ceiling Flyers (All High EV Plays — Includes Alt Lines)"
+                "🛡️ High Probability Value (Standard O/U • Win Prob ≥ 52% • Grade A/B) — Best for Straight Bets",
+                "🚀 Plus-Money Ceiling Flyers (Includes Alt Lines • Win Prob ≥ 45%)"
             ],
             index=0
         )
 
         if "High Probability" in c_mode:
             best_plays = clean_curated_df[
-                (clean_curated_df["_model_prob"] >= 0.50) & 
-                (clean_curated_df["_book_prob"] >= 0.40) &
-                (clean_curated_df["_ev_val"] >= 0.04)
-            ].sort_values(by="_ev_val", ascending=False).drop_duplicates(subset=["Player", "Clean_Prop", "Clean_Line", "Book"]).head(15)
+                (~clean_curated_df["_is_alt"]) &
+                (clean_curated_df["_model_prob"] >= 0.52) & 
+                (clean_curated_df["_book_prob"] >= 0.45) &
+                (clean_curated_df["_ev_val"] >= 0.03) &
+                (clean_curated_df["_grade"].isin(["A", "B"]))
+            ].sort_values(by=["_is_dual", "_ev_val"], ascending=[False, False]).drop_duplicates(subset=["Player", "Clean_Prop", "Clean_Line", "Book"]).head(15)
         else:
             best_plays = clean_curated_df[
-                clean_curated_df["Action"].astype(str).str.contains("MAX|DUAL|ANCHOR|STRONG", case=False, na=False) |
-                (clean_curated_df["_ev_val"] >= 0.06)
-            ].sort_values(by="_ev_val", ascending=False).drop_duplicates(subset=["Player", "Clean_Prop", "Clean_Line", "Book"]).head(15)
+                (clean_curated_df["_model_prob"] >= 0.45) &
+                (clean_curated_df["_book_prob"] >= 0.35) &
+                (
+                    clean_curated_df["Action"].astype(str).str.contains("MAX|DUAL|ANCHOR|STRONG|BOOSTER", case=False, na=False) |
+                    (clean_curated_df["_ev_val"] >= 0.06)
+                )
+            ].sort_values(by=["_is_dual", "_ev_val"], ascending=[False, False]).drop_duplicates(subset=["Player", "Clean_Prop", "Clean_Line", "Book"]).head(15)
 
         if best_plays.empty:
             st.info("No plays currently clearing the selected conviction threshold.")

@@ -1,3 +1,13 @@
+**Yes—updating your Streamlit `app.py` is all you need.** Script 3 already exports `Game Spreads & Totals`, so `app.py` can read the spread directly without touching Script 3 at all (and it will work on both new and existing `.xlsx` files).
+
+Below is your complete, updated **`app.py`** with:
+* **White lettering** for headers (`8:15 PM • MIN @ NE • Defensive Game`), metric labels, `MIN @ NE`, `(2/5)`, and `BOOK WIN`.
+* **`Game`** appended to game scripts (`Defensive Game`, `Shootout Game`, etc.).
+* **Stoplight `Action` badges** (Green = `MAX BET`/`STRONG BET`/`ANCHOR`, Yellow = `SMALL BET`/`CAUTION`, Red = `SKIP`).
+* **Team-prefixed `Underdog` role pills** with bet-direction stoplight colors (e.g., `NE: Chasing Points (Pass-Heavy Underdog)` turns **Red** on an Under, **Green** on an Over).
+* **Player's team spread under `MATCHUP`** (`NE +3.5` / `MIN -3.5`), colored stoplight when $\ge 3.0$ pts and relevant to the prop/side, or **White** when close.
+* **Stoplight `PROJ`, `MARGIN`, `HIT RATE`, and `MODEL WIN`** with fixed card height.
+
 import streamlit as st
 import pandas as pd
 import os
@@ -267,30 +277,70 @@ def get_best_line_badge_html(line_adv_note):
         return f'<span style="background-color:#FEF3C7; color:#92400E; padding:3px 8px; border-radius:8px; font-weight:800; font-size:11px; letter-spacing:0.3px; margin-left:6px;">{line_adv_note}</span>'
     return ""
 
-def render_role_alert_badges_html(role_alert_str):
+def get_action_stoplight_style(action_str):
+    a_up = str(action_str or "").upper()
+    if "SKIP" in a_up:
+        return "#FF3B3022", "#FF6B6B", "#FF3B30"
+    elif "CAUTION" in a_up or "SMALL" in a_up or "FLYER" in a_up or "SOLID" in a_up:
+        return "#F59E0B22", "#FBBF24", "#F59E0B"
+    elif any(x in a_up for x in ["MAX", "STRONG", "ANCHOR", "BOOSTER"]):
+        return "#00E67622", "#00E676", "#00E676"
+    return "#1E293B", "#FFFFFF", "#334155"
+
+def get_spread_stoplight_color(team_spread, prop_name, pick_side):
+    if team_spread is None or abs(team_spread) < 3.0:
+        return "#FFFFFF"
+    p_low = str(prop_name or "").lower()
+    under = is_under_side(pick_side)
+    if "rush" in p_low and "rush+rec" not in p_low:
+        if team_spread <= -3.0:
+            return "#FF3B30" if under else "#00E676"
+        if team_spread >= 3.0:
+            return "#00E676" if under else "#FF3B30"
+    else:
+        if team_spread >= 3.0:
+            return "#FF3B30" if under else "#00E676"
+        if team_spread <= -7.0:
+            return "#00E676" if under else "#FF3B30"
+    return "#FFFFFF"
+
+def render_role_alert_badges_html(role_alert_str, pick_side="Over", team_abbr=""):
     s = str(role_alert_str or "").strip()
     if not s or s.lower() in ["nan", "none", "", "null"]:
-        return ""
+        return '<div style="min-height:28px; margin-bottom:4px;"></div>'
     parts = [p.strip() for p in s.split("|") if p.strip()]
+    under = is_under_side(pick_side)
     pills = []
     for p in parts:
-        p_low = p.lower()
-        if "stacked box" in p_low:
-            bg, fg, brd = "#FF3B3022", "#FF6B6B", "#FF3B30"
-        elif "trailing script risk" in p_low:
-            bg, fg, brd = "#F59E0B22", "#FBBF24", "#F59E0B"
-        elif "chasing points" in p_low or "pass-heavy" in p_low or "vacated" in p_low or "extra vol" in p_low:
-            bg, fg, brd = "#00E67620", "#00E676", "#00E676"
-        elif "short-pass favorite" in p_low or "clock killer" in p_low or "lead back" in p_low:
-            bg, fg, brd = "#00E67620", "#00E676", "#00E676"
+        p_disp = re.sub(r"\bPass-Heavy Dog\b", "Pass-Heavy Underdog", p, flags=re.IGNORECASE)
+        if team_abbr and not re.search(rf"\b{re.escape(team_abbr)}\s*:", p_disp):
+            p_disp = f"{team_abbr}: {p_disp}"
+        p_low = p_disp.lower()
+        is_vol_boost = any(k in p_low for k in [
+            "chasing points", "pass-heavy", "short-pass favorite", "clock killer",
+            "lead back", "lead workhorse", "vacated", "extra vol", "starter promotion"
+        ])
+        is_vol_risk = any(k in p_low for k in ["stacked box", "trailing script risk", "out:"])
+        if is_vol_boost:
+            if under:
+                bg, fg, brd = "#FF3B3022", "#FF6B6B", "#FF3B30"
+            else:
+                bg, fg, brd = "#00E67620", "#00E676", "#00E676"
+        elif is_vol_risk:
+            if under:
+                bg, fg, brd = "#00E67620", "#00E676", "#00E676"
+            elif "trailing script risk" in p_low:
+                bg, fg, brd = "#F59E0B22", "#FBBF24", "#F59E0B"
+            else:
+                bg, fg, brd = "#FF3B3022", "#FF6B6B", "#FF3B30"
         else:
-            bg, fg, brd = "#00E67620", "#00E676", "#00E676"
+            bg, fg, brd = "#F59E0B22", "#FBBF24", "#F59E0B"
         pills.append(
             f'<span style="display:inline-block; background:{bg}; color:{fg}; border:1px solid {brd}; '
             f'padding:2px 8px; border-radius:6px; font-size:0.74rem; font-weight:800; letter-spacing:0.2px; '
-            f'margin:2px 4px 3px 0;">{p}</span>'
+            f'margin:2px 4px 3px 0;">{p_disp}</span>'
         )
-    return f'<div style="display:flex; flex-wrap:wrap; margin-bottom:4px;">{"".join(pills)}</div>'
+    return f'<div style="display:flex; flex-wrap:wrap; min-height:28px; margin-bottom:4px;">{"".join(pills)}</div>'
 
 def format_short_gametime(raw_time_str):
     if not raw_time_str or pd.isna(raw_time_str) or str(raw_time_str).strip() in ["-", "nan", ""]:
@@ -455,6 +505,42 @@ app_mode = st.sidebar.radio(
 
 excel_data = pd.ExcelFile(file_path)
 
+def build_team_spread_lookup(x_file):
+    lookup = {}
+    if "Game Spreads & Totals" not in x_file.sheet_names:
+        return lookup
+    try:
+        s_df = pd.read_excel(x_file, sheet_name="Game Spreads & Totals")
+        for _, row in s_df.iterrows():
+            matchup = str(row.get("Matchup", "")).strip()
+            spread_raw = str(row.get("Spread", "")).strip()
+            if "@" not in matchup or not spread_raw or spread_raw in ["-", "nan", "None"]:
+                continue
+            parts = [p.strip() for p in matchup.split("@")]
+            if len(parts) != 2:
+                continue
+            away_t, home_t = parts[0], parts[1]
+            if spread_raw.upper() == "PK":
+                lookup[(matchup, away_t)] = ("PK", 0.0)
+                lookup[(matchup, home_t)] = ("PK", 0.0)
+                continue
+            m = re.match(r"^([A-Z]+)\s*([+-]?\d+(?:\.\d+)?)$", spread_raw.upper())
+            if m:
+                fav_t = m.group(1)
+                abs_sp = abs(float(m.group(2)))
+                sp_num_str = f"{int(abs_sp)}" if abs_sp.is_integer() else f"{abs_sp:.1f}"
+                if fav_t == away_t:
+                    lookup[(matchup, away_t)] = (f"{away_t} -{sp_num_str}", -abs_sp)
+                    lookup[(matchup, home_t)] = (f"{home_t} +{sp_num_str}", abs_sp)
+                elif fav_t == home_t:
+                    lookup[(matchup, home_t)] = (f"{home_t} -{sp_num_str}", -abs_sp)
+                    lookup[(matchup, away_t)] = (f"{away_t} +{sp_num_str}", abs_sp)
+    except Exception:
+        pass
+    return lookup
+
+team_spread_lookup = build_team_spread_lookup(excel_data)
+
 def load_visualizer_data(target_sheets):
     all_rows = []
     for sheet in target_sheets:
@@ -570,18 +656,19 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     game_str = str(r.get("Matchup", r.get("Game", ""))).strip()
     short_time = format_short_gametime(r.get("Game Time", r.get("GameTime", "")))
     time_and_matchup = f"{short_time} • {game_str}" if (short_time and game_str) else (game_str or short_time)
-    game_script = r.get("Game Script", "Standard")
-    
-    role_badge = render_role_alert_badges_html(r.get("Role Alert", ""))
-    game_badge = f'<div style="font-size:0.82rem; color:#94A3B8; font-weight:700; margin-bottom:2px;">{time_and_matchup} • {game_script}</div>' if time_and_matchup else ""
+    raw_script = str(r.get("Game Script", "Standard")).strip() or "Standard"
+    game_script = raw_script if raw_script.lower().endswith("game") else f"{raw_script} Game"
 
     pick_side = str(r.get("Pick", "Over")).strip()
     under_bet = is_under_side(pick_side)
     line_num_str = format_clean_decimal(r["Vegas Line"])
 
+    role_badge = render_role_alert_badges_html(r.get("Role Alert", ""), pick_side=pick_side, team_abbr=str(r.get("Team", "")).strip())
+    game_badge = f'<div style="font-size:0.82rem; color:#FFFFFF; font-weight:700; margin-bottom:2px;">{time_and_matchup} • {game_script}</div>' if time_and_matchup else ""
+
     last_5_raw = str(r.get("Last 5", "")).strip()
     hit_rate_display = "-"
-    hit_rate_color = "#94A3B8"
+    hit_rate_color = "#FFFFFF"
     hit_rate_sub = ""
     
     s_list = parse_last_5(last_5_raw)
@@ -589,23 +676,27 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
         hits = sum(game_is_hit(x, float(r["Vegas Line"]), pick_side) for x in s_list)
         pct = round((hits / len(s_list)) * 100)
         
-        if pct > 50:
+        if pct >= 60:
             hit_rate_color = "#00E676"
             arrow = "▲"
-        elif pct == 50:
-            hit_rate_color = "#F59E0B"
+        elif pct >= 40:
+            hit_rate_color = "#FBBF24"
             arrow = "▶"
         else:
             hit_rate_color = "#FF3B30"
             arrow = "▼"
             
         hit_rate_display = f"{arrow} {pct}%"
-        hit_rate_sub = f'<span style="font-size:10px; font-weight:700; color:#94A3B8;"> ({hits}/{len(s_list)})</span>'
+        hit_rate_sub = f'<span style="font-size:10px; font-weight:700; color:#FFFFFF;"> ({hits}/{len(s_list)})</span>'
 
     margin_val = r["Margin"]
-    is_pos = margin_val >= 0
-    margin_arrow = "▲" if is_pos else "▼"
-    margin_color = "#00E676" if is_pos else "#FF3B30"
+    if margin_val >= 0.5:
+        margin_color = "#00E676"
+    elif margin_val >= -0.5:
+        margin_color = "#FBBF24"
+    else:
+        margin_color = "#FF3B30"
+    margin_arrow = "▲" if margin_val >= 0 else "▼"
 
     raw_bp = r.get("_raw_book_prob")
     try:
@@ -614,7 +705,7 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     except:
         norm_bp = 0.50
 
-    b_prob_color = "#00E676" if norm_bp >= 0.50 else "#FF3B30"
+    b_prob_color = "#FFFFFF"
 
     raw_mp = r.get("Win Prob")
     try:
@@ -622,7 +713,12 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
         norm_mp = val_clean_m if val_clean_m <= 1.0 else val_clean_m / 100.0
     except:
         norm_mp = 0.50
-    m_prob_color = "#00E676" if norm_mp >= 0.50 else "#FF3B30"
+    if (norm_mp - norm_bp) >= 0.03:
+        m_prob_color = "#00E676"
+    elif norm_mp > norm_bp:
+        m_prob_color = "#FBBF24"
+    else:
+        m_prob_color = "#FF3B30"
 
     hist_sig = str(r.get("History Signal", "-")).strip()
     hist_badge = ""
@@ -653,7 +749,6 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     else:
         line_box_main = f"{pick_side} {line_num_str}"
     line_box_sub = re.sub(r"^\d+(\.\d+)?\+\s*", "", str(line_display_clean))
-    side_badge_color = "#FF9F0A" if under_bet else "#00E676"
 
     dvp_raw = r.get("Def vs Pos")
     if pd.notna(dvp_raw) and str(dvp_raw).strip() not in ["-", "nan", "None", ""]:
@@ -663,22 +758,19 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     else:
         dvp_val = str(r.get("Team", "NFL"))
 
-    dvp_color = "#94A3B8"
-    if any(suffix in dvp_val for suffix in ["th", "st", "nd", "rd"]):
-        try:
-            num = int(re.sub(r'\D', '', dvp_val))
-            if num >= 22: dvp_color = "#00E676"
-            elif num <= 10: dvp_color = "#FF3B30"
-            else: dvp_color = "#F59E0B"
-        except: pass
+    team_key = str(r.get("Team", "")).strip()
+    sp_lbl, sp_val = team_spread_lookup.get((game_str, team_key), ("", None))
+    sp_col = get_spread_stoplight_color(sp_val, r.get("Prop Name", ""), pick_side)
+    spread_sub_html = f'<div style="font-size:11px; font-weight:800; color:{sp_col}; margin-top:1px;">{sp_lbl}</div>' if sp_lbl else ""
 
+    act_bg, act_fg, act_brd = get_action_stoplight_style(r["Action"])
     prop_header = str(line_box_sub).upper()[:12] if line_box_sub else "LINE"
 
     card_top_html = (
         f'<div style="background:#0C111C; border:1.5px solid #1E283D; border-top-left-radius:14px; border-top-right-radius:14px; padding:16px 18px; border-bottom:none;">'
         f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">'
         f'<div style="display:flex; align-items:center;">{book_html} {star_badge} {hist_badge} {live_badge}</div>'
-        f'<span style="font-size:11px; font-weight:700; color:#FFFFFF; background:#1E293B; padding:3px 9px; border-radius:4px; letter-spacing:0.3px;">{r["Action"]}</span>'
+        f'<span style="font-size:11px; font-weight:800; color:{act_fg}; background:{act_bg}; border:1px solid {act_brd}; padding:3px 9px; border-radius:4px; letter-spacing:0.3px;">{r["Action"]}</span>'
         f'</div>'
         
         f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">'
@@ -686,7 +778,7 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
         f'{game_badge}'
         f'{role_badge}'
         f'<div style="font-size:1.35rem; font-weight:900; color:#FFFFFF; letter-spacing:0.3px;">{player}</div>'
-        f'<div style="font-size:0.92rem; color:#00E676; font-weight:800; letter-spacing:0.3px; margin-top:2px;">{player_depth_label}</div>'
+        f'<div style="font-size:0.92rem; color:#FFFFFF; font-weight:800; letter-spacing:0.3px; margin-top:2px;">{player_depth_label}</div>'
         f'</div>'
         f'<div style="position:relative;">'
         f'<img src="{headshot_url}" style="width:68px; height:68px; border-radius:50%; object-fit:cover; border:2.5px solid #00E676; background:#1C2436; box-shadow:0 0 10px rgba(0,230,118,0.25);">'
@@ -696,15 +788,15 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
 
         f'<div style="background:#111827; border:1px solid #1E283D; border-radius:10px; padding:10px 14px; margin-bottom:14px;">'
         f'<div style="display:grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap:8px; margin-bottom:8px; border-bottom:1px solid #1E283D; padding-bottom:8px;">'
-        f'<div><div style="font-size:9.5px; color:#94A3B8; font-weight:800; letter-spacing:0.4px;">{prop_header}</div><div style="font-size:15px; font-weight:900; color:{side_badge_color};">{line_box_main}</div></div>'
-        f'<div style="text-align:center;"><div style="font-size:9.5px; color:#94A3B8; font-weight:800; letter-spacing:0.4px;">PROJ</div><div style="font-size:15px; font-weight:900; color:#00E676;">{format_clean_decimal(r["Model Projection"])}</div></div>'
-        f'<div><div style="font-size:9.5px; color:#94A3B8; font-weight:800; letter-spacing:0.4px;">MARGIN</div><div style="font-size:15px; font-weight:900; color:{margin_color};">{margin_arrow} {margin_val:+0.1f}</div></div>'
-        f'<div><div style="font-size:9.5px; color:#94A3B8; font-weight:800; letter-spacing:0.4px;">MATCHUP</div><div style="font-size:14px; font-weight:900; color:{dvp_color};">{dvp_val}</div></div>'
+        f'<div><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">{prop_header}</div><div style="font-size:15px; font-weight:900; color:#FFFFFF;">{line_box_main}</div></div>'
+        f'<div style="text-align:center;"><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">PROJ</div><div style="font-size:15px; font-weight:900; color:{margin_color};">{format_clean_decimal(r["Model Projection"])}</div></div>'
+        f'<div><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">MARGIN</div><div style="font-size:15px; font-weight:900; color:{margin_color};">{margin_arrow} {margin_val:+0.1f}</div></div>'
+        f'<div><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">MATCHUP</div><div style="font-size:14px; font-weight:900; color:#FFFFFF;">{dvp_val}</div>{spread_sub_html}</div>'
         f'</div>'
         f'<div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px;">'
-        f'<div><div style="font-size:9.5px; color:#94A3B8; font-weight:800; letter-spacing:0.4px;">HIT RATE</div><div style="font-size:14px; font-weight:900; color:{hit_rate_color}; white-space:nowrap;">{hit_rate_display}{hit_rate_sub}</div></div>'
-        f'<div><div style="font-size:9.5px; color:#94A3B8; font-weight:800; letter-spacing:0.4px;">MODEL WIN</div><div style="font-size:14px; font-weight:900; color:{m_prob_color};">{r["Win Prob"]}</div></div>'
-        f'<div><div style="font-size:9.5px; color:#94A3B8; font-weight:800; letter-spacing:0.4px;">BOOK WIN</div><div style="font-size:14px; font-weight:900; color:{b_prob_color};">{r["Book Win Prob"]}</div></div>'
+        f'<div><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">HIT RATE</div><div style="font-size:14px; font-weight:900; color:{hit_rate_color}; white-space:nowrap;">{hit_rate_display}{hit_rate_sub}</div></div>'
+        f'<div><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">MODEL WIN</div><div style="font-size:14px; font-weight:900; color:{m_prob_color};">{r["Win Prob"]}</div></div>'
+        f'<div><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">BOOK WIN</div><div style="font-size:14px; font-weight:900; color:{b_prob_color};">{r["Book Win Prob"]}</div></div>'
         f'</div>'
         f'</div>'
         f'</div>'
@@ -1129,8 +1221,8 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 calc_bp_best = get_or_calculate_book_prob(row.get("Book Win Prob"), row.get("Odds"))
                 book_prob = format_percentage(calc_bp_best) if calc_bp_best is not None else "-"
                 
-                b_color = "#00E676" if (calc_bp_best is not None and calc_bp_best >= 0.50) else "#FF3B30"
-                m_color_prob = "#00E676" if row.get("_model_prob", 0.5) >= 0.50 else "#FF3B30"
+                b_color = "#FFFFFF"
+                m_color_prob = "#00E676" if (row.get("_model_prob", 0.5) - (calc_bp_best if calc_bp_best is not None else 0.5)) >= 0.03 else ("#FBBF24" if row.get("_model_prob", 0.5) > (calc_bp_best if calc_bp_best is not None else 0.5) else "#FF3B30")
 
                 model_prob = format_percentage(row.get("_model_prob"))
                 ev_clean = format_percentage(row.get("EV"), is_ev=True)
@@ -1139,9 +1231,9 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 line_f_val = float(row.get('Clean_Line', 0))
                 margin_val = round(proj_val - line_f_val, 1) if side_clean == "Over" else round(line_f_val - proj_val, 1)
                 is_pos = margin_val >= 0
-                m_color = "#00E676" if is_pos else "#FF3B30"
-                m_bg = "#00E67610" if is_pos else "#FF3B3010"
-                m_border = "#00E67680" if is_pos else "#FF3B3080"
+                m_color = "#00E676" if margin_val >= 0.5 else ("#FBBF24" if margin_val >= -0.5 else "#FF3B30")
+                m_bg = f"{m_color}10"
+                m_border = f"{m_color}80"
 
                 if "+" in display_label:
                     full_pick_string = display_label
@@ -1151,7 +1243,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 game_str = str(row.get("Matchup", row.get("Game", ""))).strip()
                 game_time_str = format_short_gametime(row.get("Game Time", row.get("GameTime", "")))
                 time_matchup_line = f"{game_time_str} • {game_str}" if (game_time_str and game_str) else (game_str or game_time_str)
-                best_role_badges = render_role_alert_badges_html(row.get("Role Alert", ""))
+                best_role_badges = render_role_alert_badges_html(row.get("Role Alert", ""), pick_side=side_clean, team_abbr=str(row.get("Team", "")).strip())
 
                 with st.container(border=True):
                     c1, c2, c3, c4 = st.columns([1, 4, 3, 3])
@@ -1161,7 +1253,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                     with c2:
                         st.markdown(f"<div style='font-size:1.15rem; font-weight:800; color:#FFFFFF;'>#{rank} {p_name}</div>", unsafe_allow_html=True)
                         if time_matchup_line:
-                            st.markdown(f"<div style='font-size:0.82rem; font-weight:700; color:#94A3B8; margin-bottom:3px;'>⚔️ {time_matchup_line}</div>", unsafe_allow_html=True)
+                            st.markdown(f"<div style='font-size:0.82rem; font-weight:700; color:#FFFFFF; margin-bottom:3px;'>⚔️ {time_matchup_line}</div>", unsafe_allow_html=True)
                         if best_role_badges:
                             st.markdown(best_role_badges, unsafe_allow_html=True)
                         st.markdown(f"📌 {prop_n} [{book_s}]", unsafe_allow_html=True)
@@ -1296,7 +1388,7 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
                 ra_low = role_alert.lower()
                 if side_clean == "Over" and ("chasing points" in ra_low or "pass-heavy" in ra_low):
                     score += 8.0
-                    reasons.append("Pass-Heavy Dog")
+                    reasons.append("Pass-Heavy Underdog")
                 if side_clean == "Over" and "short-pass favorite" in ra_low:
                     score += 8.0
                     reasons.append("Short-Pass Favorite")
@@ -1415,18 +1507,17 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
 
                 calc_bp = row["_book_prob"]
                 book_prob = format_percentage(calc_bp)
-                b_color = "#00E676" if calc_bp >= 0.50 else "#FF3B30"
-                m_color_prob = "#00E676" if row["_model_prob"] >= 0.50 else "#FF3B30"
+                b_color = "#FFFFFF"
+                m_color_prob = "#00E676" if (row["_model_prob"] - calc_bp) >= 0.03 else ("#FBBF24" if row["_model_prob"] > calc_bp else "#FF3B30")
                 model_prob = format_percentage(row["_model_prob"])
                 ev_clean = format_percentage(row["_ev_val"], is_ev=True)
 
                 proj_val = float(row.get('Calibrated Proj', row.get('Projection', 0)))
                 line_f_val = float(row['Clean_Line'])
                 margin_val = round(proj_val - line_f_val, 1) if side_clean == "Over" else round(line_f_val - proj_val, 1)
-                is_pos = margin_val >= 0
-                m_color = "#00E676" if is_pos else "#FF3B30"
-                m_bg = "#00E67610" if is_pos else "#FF3B3010"
-                m_border = "#00E67680" if is_pos else "#FF3B3080"
+                m_color = "#00E676" if margin_val >= 0.5 else ("#FBBF24" if margin_val >= -0.5 else "#FF3B30")
+                m_bg = f"{m_color}10"
+                m_border = f"{m_color}80"
 
                 full_pick_string = display_label if "+" in str(display_label) else f"{side_clean} {line_display} {display_label}"
 
@@ -1436,14 +1527,15 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
                 if s_list:
                     hits_c = sum(game_is_hit(x, line_f_val, side_clean) for x in s_list)
                     pct_l5 = round((hits_c / len(s_list)) * 100)
-                    l5_col = "#00E676" if pct_l5 > 50 else ("#F59E0B" if pct_l5 == 50 else "#FF3B30")
-                    l5_badge = f"<span style='color:{l5_col}; font-weight:800;'>Hit Rate: {pct_l5}% ({hits_c}/{len(s_list)})</span> &nbsp;•&nbsp; L5: <span style='color:#CBD5E1;'>{last_5_raw}</span>"
+                    l5_col = "#00E676" if pct_l5 >= 60 else ("#FBBF24" if pct_l5 >= 40 else "#FF3B30")
+                    l5_badge = f"<span style='color:{l5_col}; font-weight:800;'>Hit Rate: {pct_l5}% <span style='color:#FFFFFF;'>({hits_c}/{len(s_list)})</span></span> &nbsp;•&nbsp; L5: <span style='color:#CBD5E1;'>{last_5_raw}</span>"
 
                 game_str = str(row.get("Game", "")).strip()
                 game_time_str = format_short_gametime(row.get("Game Time", row.get("GameTime", "")))
-                game_script = str(row.get("Game Script", "Standard")).strip()
+                raw_gs_rr = str(row.get("Game Script", "Standard")).strip() or "Standard"
+                game_script = raw_gs_rr if raw_gs_rr.lower().endswith("game") else f"{raw_gs_rr} Game"
                 time_matchup_line = f"{game_time_str} • {game_str} • {game_script}" if game_time_str else f"{game_str} • {game_script}"
-                rr_role_badges = render_role_alert_badges_html(row.get("Role Alert", ""))
+                rr_role_badges = render_role_alert_badges_html(row.get("Role Alert", ""), pick_side=side_clean, team_abbr=team_tag)
                 grade_char = str(row.get("Grade", "A")).strip()
                 grade_col = "#00E676" if grade_char in ['A', 'B'] else ("#F59E0B" if grade_char == 'C' else "#FF3B30")
 
@@ -1453,8 +1545,8 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
                         if headshot_url: st.image(headshot_url, width=65)
                         else: st.markdown("### 🏈")
                     with c2:
-                        st.markdown(f"<div style='font-size:1.15rem; font-weight:800; color:#FFFFFF;'>Game #{rank} • {p_name} <span style='font-size:0.85rem; color:#00E676;'>({depth_lbl})</span></div>", unsafe_allow_html=True)
-                        st.markdown(f"<div style='font-size:0.82rem; font-weight:700; color:#94A3B8; margin-bottom:4px;'>⚔️ {time_matchup_line}</div>", unsafe_allow_html=True)
+                        st.markdown(f"<div style='font-size:1.15rem; font-weight:800; color:#FFFFFF;'>Game #{rank} • {p_name} <span style='font-size:0.85rem; color:#FFFFFF;'>({depth_lbl})</span></div>", unsafe_allow_html=True)
+                        st.markdown(f"<div style='font-size:0.82rem; font-weight:700; color:#FFFFFF; margin-bottom:4px;'>⚔️ {time_matchup_line}</div>", unsafe_allow_html=True)
                         if rr_role_badges:
                             st.markdown(rr_role_badges, unsafe_allow_html=True)
                         st.markdown(f"📌 {prop_n} [{book_s}] &nbsp;|&nbsp; Grade: <b style='color:{grade_col};'>{grade_char}</b> &nbsp;|&nbsp; <span style='color:#38BDF8; font-weight:700;'>Score: {row['_rr_score']}</span>", unsafe_allow_html=True)

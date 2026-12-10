@@ -3,6 +3,7 @@ import pandas as pd
 import os
 import re
 import math
+import requests
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import altair as alt
@@ -192,6 +193,8 @@ def clean_player_name(name):
 def load_verified_headshots():
     headshot_map = {}
     sources = [
+        ("https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2026.csv", "full_name", "headshot_url"),
+        ("https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2025.csv", "full_name", "headshot_url"),
         ("https://github.com/nflverse/nflverse-data/releases/download/players/players.csv", "display_name", "headshot"),
         ("https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2024.csv", "full_name", "headshot_url"),
         ("https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2023.csv", "full_name", "headshot_url")
@@ -205,6 +208,16 @@ def load_verified_headshots():
                     headshot_map[c_name] = str(row[hs_col])
         except Exception:
             pass
+    try:
+        r_slp = requests.get("https://api.sleeper.app/v1/players/nfl", timeout=8)
+        if r_slp.status_code == 200:
+            for v in r_slp.json().values():
+                if isinstance(v, dict) and v.get("espn_id") and v.get("position") in ("QB", "RB", "WR", "TE", "FB"):
+                    c_name = clean_player_name(v.get("full_name", ""))
+                    if c_name and c_name not in headshot_map:
+                        headshot_map[c_name] = f"https://a.espncdn.com/i/headshots/nfl/players/full/{v['espn_id']}.png"
+    except Exception:
+        pass
     return headshot_map
 
 headshot_db = load_verified_headshots()

@@ -1,13 +1,3 @@
-**Yes—updating your Streamlit `app.py` is all you need.** Script 3 already exports `Game Spreads & Totals`, so `app.py` can read the spread directly without touching Script 3 at all (and it will work on both new and existing `.xlsx` files).
-
-Below is your complete, updated **`app.py`** with:
-* **White lettering** for headers (`8:15 PM • MIN @ NE • Defensive Game`), metric labels, `MIN @ NE`, `(2/5)`, and `BOOK WIN`.
-* **`Game`** appended to game scripts (`Defensive Game`, `Shootout Game`, etc.).
-* **Stoplight `Action` badges** (Green = `MAX BET`/`STRONG BET`/`ANCHOR`, Yellow = `SMALL BET`/`CAUTION`, Red = `SKIP`).
-* **Team-prefixed `Underdog` role pills** with bet-direction stoplight colors (e.g., `NE: Chasing Points (Pass-Heavy Underdog)` turns **Red** on an Under, **Green** on an Over).
-* **Player's team spread under `MATCHUP`** (`NE +3.5` / `MIN -3.5`), colored stoplight when $\ge 3.0$ pts and relevant to the prop/side, or **White** when close.
-* **Stoplight `PROJ`, `MARGIN`, `HIT RATE`, and `MODEL WIN`** with fixed card height.
-
 import streamlit as st
 import pandas as pd
 import os

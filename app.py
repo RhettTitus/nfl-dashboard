@@ -658,7 +658,7 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
 
     last_5_raw = str(r.get("Last 5", "")).strip()
     hit_rate_display = "-"
-    hit_rate_color = "#FFFFFF"
+    hit_rate_color = "#94A3B8"
     hit_rate_sub = ""
     
     s_list = parse_last_5(last_5_raw)
@@ -666,11 +666,11 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
         hits = sum(game_is_hit(x, float(r["Vegas Line"]), pick_side) for x in s_list)
         pct = round((hits / len(s_list)) * 100)
         
-        if pct >= 60:
+        if pct > 50:
             hit_rate_color = "#00E676"
             arrow = "▲"
-        elif pct >= 40:
-            hit_rate_color = "#FBBF24"
+        elif pct == 50:
+            hit_rate_color = "#F59E0B"
             arrow = "▶"
         else:
             hit_rate_color = "#FF3B30"
@@ -680,13 +680,9 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
         hit_rate_sub = f'<span style="font-size:10px; font-weight:700; color:#FFFFFF;"> ({hits}/{len(s_list)})</span>'
 
     margin_val = r["Margin"]
-    if margin_val >= 0.5:
-        margin_color = "#00E676"
-    elif margin_val >= -0.5:
-        margin_color = "#FBBF24"
-    else:
-        margin_color = "#FF3B30"
-    margin_arrow = "▲" if margin_val >= 0 else "▼"
+    is_pos = margin_val >= 0
+    margin_arrow = "▲" if is_pos else "▼"
+    margin_color = "#00E676" if is_pos else "#FF3B30"
 
     raw_bp = r.get("_raw_book_prob")
     try:
@@ -695,7 +691,7 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     except:
         norm_bp = 0.50
 
-    b_prob_color = "#FFFFFF"
+    b_prob_color = "#00E676" if norm_bp >= 0.50 else "#FF3B30"
 
     raw_mp = r.get("Win Prob")
     try:
@@ -703,12 +699,7 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
         norm_mp = val_clean_m if val_clean_m <= 1.0 else val_clean_m / 100.0
     except:
         norm_mp = 0.50
-    if (norm_mp - norm_bp) >= 0.03:
-        m_prob_color = "#00E676"
-    elif norm_mp > norm_bp:
-        m_prob_color = "#FBBF24"
-    else:
-        m_prob_color = "#FF3B30"
+    m_prob_color = "#00E676" if norm_mp >= 0.50 else "#FF3B30"
 
     hist_sig = str(r.get("History Signal", "-")).strip()
     hist_badge = ""
@@ -739,6 +730,7 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
     else:
         line_box_main = f"{pick_side} {line_num_str}"
     line_box_sub = re.sub(r"^\d+(\.\d+)?\+\s*", "", str(line_display_clean))
+    side_badge_color = "#FF9F0A" if under_bet else "#00E676"
 
     dvp_raw = r.get("Def vs Pos")
     if pd.notna(dvp_raw) and str(dvp_raw).strip() not in ["-", "nan", "None", ""]:
@@ -768,7 +760,7 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
         f'{game_badge}'
         f'{role_badge}'
         f'<div style="font-size:1.35rem; font-weight:900; color:#FFFFFF; letter-spacing:0.3px;">{player}</div>'
-        f'<div style="font-size:0.92rem; color:#FFFFFF; font-weight:800; letter-spacing:0.3px; margin-top:2px;">{player_depth_label}</div>'
+        f'<div style="font-size:0.92rem; color:#00E676; font-weight:800; letter-spacing:0.3px; margin-top:2px;">{player_depth_label}</div>'
         f'</div>'
         f'<div style="position:relative;">'
         f'<img src="{headshot_url}" style="width:68px; height:68px; border-radius:50%; object-fit:cover; border:2.5px solid #00E676; background:#1C2436; box-shadow:0 0 10px rgba(0,230,118,0.25);">'
@@ -778,8 +770,8 @@ def render_props_cash_book_card(r, player, player_depth_label, headshot_url, chk
 
         f'<div style="background:#111827; border:1px solid #1E283D; border-radius:10px; padding:10px 14px; margin-bottom:14px;">'
         f'<div style="display:grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap:8px; margin-bottom:8px; border-bottom:1px solid #1E283D; padding-bottom:8px;">'
-        f'<div><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">{prop_header}</div><div style="font-size:15px; font-weight:900; color:#FFFFFF;">{line_box_main}</div></div>'
-        f'<div style="text-align:center;"><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">PROJ</div><div style="font-size:15px; font-weight:900; color:{margin_color};">{format_clean_decimal(r["Model Projection"])}</div></div>'
+        f'<div><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">{prop_header}</div><div style="font-size:15px; font-weight:900; color:{side_badge_color};">{line_box_main}</div></div>'
+        f'<div style="text-align:center;"><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">PROJ</div><div style="font-size:15px; font-weight:900; color:#00E676;">{format_clean_decimal(r["Model Projection"])}</div></div>'
         f'<div><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">MARGIN</div><div style="font-size:15px; font-weight:900; color:{margin_color};">{margin_arrow} {margin_val:+0.1f}</div></div>'
         f'<div><div style="font-size:9.5px; color:#FFFFFF; font-weight:800; letter-spacing:0.4px;">MATCHUP</div><div style="font-size:14px; font-weight:900; color:#FFFFFF;">{dvp_val}</div>{spread_sub_html}</div>'
         f'</div>'
@@ -1211,8 +1203,8 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 calc_bp_best = get_or_calculate_book_prob(row.get("Book Win Prob"), row.get("Odds"))
                 book_prob = format_percentage(calc_bp_best) if calc_bp_best is not None else "-"
                 
-                b_color = "#FFFFFF"
-                m_color_prob = "#00E676" if (row.get("_model_prob", 0.5) - (calc_bp_best if calc_bp_best is not None else 0.5)) >= 0.03 else ("#FBBF24" if row.get("_model_prob", 0.5) > (calc_bp_best if calc_bp_best is not None else 0.5) else "#FF3B30")
+                b_color = "#00E676" if (calc_bp_best is not None and calc_bp_best >= 0.50) else "#FF3B30"
+                m_color_prob = "#00E676" if row.get("_model_prob", 0.5) >= 0.50 else "#FF3B30"
 
                 model_prob = format_percentage(row.get("_model_prob"))
                 ev_clean = format_percentage(row.get("EV"), is_ev=True)
@@ -1221,9 +1213,9 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 line_f_val = float(row.get('Clean_Line', 0))
                 margin_val = round(proj_val - line_f_val, 1) if side_clean == "Over" else round(line_f_val - proj_val, 1)
                 is_pos = margin_val >= 0
-                m_color = "#00E676" if margin_val >= 0.5 else ("#FBBF24" if margin_val >= -0.5 else "#FF3B30")
-                m_bg = f"{m_color}10"
-                m_border = f"{m_color}80"
+                m_color = "#00E676" if is_pos else "#FF3B30"
+                m_bg = "#00E67610" if is_pos else "#FF3B3010"
+                m_border = "#00E67680" if is_pos else "#FF3B3080"
 
                 if "+" in display_label:
                     full_pick_string = display_label
@@ -1497,17 +1489,18 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
 
                 calc_bp = row["_book_prob"]
                 book_prob = format_percentage(calc_bp)
-                b_color = "#FFFFFF"
-                m_color_prob = "#00E676" if (row["_model_prob"] - calc_bp) >= 0.03 else ("#FBBF24" if row["_model_prob"] > calc_bp else "#FF3B30")
+                b_color = "#00E676" if calc_bp >= 0.50 else "#FF3B30"
+                m_color_prob = "#00E676" if row["_model_prob"] >= 0.50 else "#FF3B30"
                 model_prob = format_percentage(row["_model_prob"])
                 ev_clean = format_percentage(row["_ev_val"], is_ev=True)
 
                 proj_val = float(row.get('Calibrated Proj', row.get('Projection', 0)))
                 line_f_val = float(row['Clean_Line'])
                 margin_val = round(proj_val - line_f_val, 1) if side_clean == "Over" else round(line_f_val - proj_val, 1)
-                m_color = "#00E676" if margin_val >= 0.5 else ("#FBBF24" if margin_val >= -0.5 else "#FF3B30")
-                m_bg = f"{m_color}10"
-                m_border = f"{m_color}80"
+                is_pos = margin_val >= 0
+                m_color = "#00E676" if is_pos else "#FF3B30"
+                m_bg = "#00E67610" if is_pos else "#FF3B3010"
+                m_border = "#00E67680" if is_pos else "#FF3B3080"
 
                 full_pick_string = display_label if "+" in str(display_label) else f"{side_clean} {line_display} {display_label}"
 
@@ -1517,7 +1510,7 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
                 if s_list:
                     hits_c = sum(game_is_hit(x, line_f_val, side_clean) for x in s_list)
                     pct_l5 = round((hits_c / len(s_list)) * 100)
-                    l5_col = "#00E676" if pct_l5 >= 60 else ("#FBBF24" if pct_l5 >= 40 else "#FF3B30")
+                    l5_col = "#00E676" if pct_l5 > 50 else ("#F59E0B" if pct_l5 == 50 else "#FF3B30")
                     l5_badge = f"<span style='color:{l5_col}; font-weight:800;'>Hit Rate: {pct_l5}% <span style='color:#FFFFFF;'>({hits_c}/{len(s_list)})</span></span> &nbsp;•&nbsp; L5: <span style='color:#CBD5E1;'>{last_5_raw}</span>"
 
                 game_str = str(row.get("Game", "")).strip()
@@ -1535,7 +1528,7 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
                         if headshot_url: st.image(headshot_url, width=65)
                         else: st.markdown("### 🏈")
                     with c2:
-                        st.markdown(f"<div style='font-size:1.15rem; font-weight:800; color:#FFFFFF;'>Game #{rank} • {p_name} <span style='font-size:0.85rem; color:#FFFFFF;'>({depth_lbl})</span></div>", unsafe_allow_html=True)
+                        st.markdown(f"<div style='font-size:1.15rem; font-weight:800; color:#FFFFFF;'>Game #{rank} • {p_name} <span style='font-size:0.85rem; color:#00E676;'>({depth_lbl})</span></div>", unsafe_allow_html=True)
                         st.markdown(f"<div style='font-size:0.82rem; font-weight:700; color:#FFFFFF; margin-bottom:4px;'>⚔️ {time_matchup_line}</div>", unsafe_allow_html=True)
                         if rr_role_badges:
                             st.markdown(rr_role_badges, unsafe_allow_html=True)

@@ -1180,6 +1180,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
         if "High Probability" in c_mode:
             best_plays = clean_curated_df[
                 (~clean_curated_df["_is_alt"]) &
+                (~clean_curated_df["Action"].astype(str).str.contains("SMALL", case=False, na=False)) &
                 (clean_curated_df["_model_prob"] >= 0.52) & 
                 (clean_curated_df["_book_prob"] >= 0.45) &
                 (clean_curated_df["_ev_val"] >= 0.03) &
@@ -1287,7 +1288,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                         st.markdown(f"<span style='font-size:12.5px; font-weight:800; color:{m_color}; background:{m_bg}; padding:3px 8px; border-radius:5px; border:1px solid {m_border};'>Margin: {margin_val:+0.1f}</span>", unsafe_allow_html=True)
                     with c4:
                         st.markdown(f"<div style='font-size:1.25rem; font-weight:800; color:#00E676;'>{ev_clean} EV</div>", unsafe_allow_html=True)
-                        st.caption(f"Win Prob: <b style='color:{m_color_prob};'>{model_prob}</b> (Book: <b style='color:{b_color};'>{book_prob}</b>)")
+                        st.markdown(f"<div style='font-size:0.85rem; color:#94A3B8;'>Win Prob: <b style='color:{m_color_prob};'>{model_prob}</b> (Book: <b style='color:{b_color};'>{book_prob}</b>)</div>", unsafe_allow_html=True)
 
 # ==============================================================================
 # SCREEN 4: SUNDAY ROUND ROBIN (1 BEST RECEPTION PER GAME)

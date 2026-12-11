@@ -1158,6 +1158,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 r_cand_copy["_is_alt"] = is_alt_row
                 r_cand_copy["_is_dual"] = "DUAL CONFIRMED" in str(r_cand.get("Live Signal", "")).upper()
                 r_cand_copy["_grade"] = str(r_cand.get("Grade", "B")).strip().upper()
+                r_cand_copy["Position"] = r_cand.get("Position")
                 sanitized_plays.append(r_cand_copy)
             except:
                 pass
@@ -1236,6 +1237,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 display_label = row.get("Clean_Display_Line", f"{line_display} {prop_n}")
                 book_s = get_book_styled(row["Book"])
                 headshot_url = get_headshot_url(p_name)
+                pos_str = row.get("Position", "")
 
                 side_raw = str(row.get("Side", "")).strip()
                 side_clean = "Over" if not side_raw or side_raw.lower() in ["nan", "none"] else side_raw
@@ -1246,8 +1248,8 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 calc_bp_best = get_or_calculate_book_prob(row.get("Book Win Prob"), row.get("Odds"))
                 book_prob = format_percentage(calc_bp_best) if calc_bp_best is not None else "-"
                 
-                b_color = "#00E676" if (calc_bp_best is not None and calc_bp_best >= 0.50) else "#FF3B30"
-                m_color_prob = "#00E676" if row.get("_model_prob", 0.5) >= 0.50 else "#FF3B30"
+                b_color = "#FFFFFF"
+                m_color_prob = "#00E676" if (row.get("_model_prob", 0.5) - (calc_bp_best if calc_bp_best is not None else 0.5)) >= 0.03 else ("#FBBF24" if row.get("_model_prob", 0.5) > (calc_bp_best if calc_bp_best is not None else 0.5) else "#FF3B30")
 
                 model_prob = format_percentage(row.get("_model_prob"))
                 ev_clean = format_percentage(row.get("EV"), is_ev=True)
@@ -1256,9 +1258,9 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 line_f_val = float(row.get('Clean_Line', 0))
                 margin_val = round(proj_val - line_f_val, 1) if side_clean == "Over" else round(line_f_val - proj_val, 1)
                 is_pos = margin_val >= 0
-                m_color = "#00E676" if is_pos else "#FF3B30"
-                m_bg = "#00E67610" if is_pos else "#FF3B3010"
-                m_border = "#00E67680" if is_pos else "#FF3B3080"
+                m_color = "#00E676" if margin_val >= 0.5 else ("#FBBF24" if margin_val >= -0.5 else "#FF3B30")
+                m_bg = f"{m_color}10"
+                m_border = f"{m_color}80"
 
                 if "+" in display_label:
                     full_pick_string = display_label
@@ -1276,7 +1278,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                         if headshot_url: st.image(headshot_url, width=65)
                         else: st.markdown("### 🏈")
                     with c2:
-                        st.markdown(f"<div style='font-size:1.15rem; font-weight:800; color:#FFFFFF;'>#{rank} {p_name}</div>", unsafe_allow_html=True)
+                        st.markdown(f"<div style='font-size:1.15rem; font-weight:800; color:#FFFFFF;'>#{rank} {p_name} <span style='font-size:0.85rem; color:#00E676;'>({pos_str})</span></div>", unsafe_allow_html=True)
                         if time_matchup_line:
                             st.markdown(f"<div style='font-size:0.82rem; font-weight:700; color:#FFFFFF; margin-bottom:3px;'>⚔️ {time_matchup_line}</div>", unsafe_allow_html=True)
                         if best_role_badges:
@@ -1288,7 +1290,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                         st.markdown(f"<span style='font-size:12.5px; font-weight:800; color:{m_color}; background:{m_bg}; padding:3px 8px; border-radius:5px; border:1px solid {m_border};'>Margin: {margin_val:+0.1f}</span>", unsafe_allow_html=True)
                     with c4:
                         st.markdown(f"<div style='font-size:1.25rem; font-weight:800; color:#00E676;'>{ev_clean} EV</div>", unsafe_allow_html=True)
-                        st.markdown(f"<div style='font-size:0.85rem; color:#94A3B8;'>Win Prob: <b style='color:{m_color_prob};'>{model_prob}</b> (Book: <b style='color:{b_color};'>{book_prob}</b>)</div>", unsafe_allow_html=True)
+                        st.markdown(f"<div style='font-size:0.85rem; color:#94A3B8;'>Win Prob: <b style='color:{m_color_prob};'>{model_prob}</b> (Book: <b style='color:#FFFFFF;'>{book_prob}</b>)</div>", unsafe_allow_html=True)
 
 # ==============================================================================
 # SCREEN 4: SUNDAY ROUND ROBIN (1 BEST RECEPTION PER GAME)
@@ -1578,7 +1580,7 @@ elif app_mode == "🎯 Sunday Round Robin (Receptions)":
                         st.markdown(f"📌 {prop_n} [{book_s}] &nbsp;|&nbsp; Grade: <b style='color:{grade_col};'>{grade_char}</b> &nbsp;|&nbsp; <span style='color:#38BDF8; font-weight:700;'>Score: {row['_rr_score']}</span>", unsafe_allow_html=True)
                         st.caption(f"Why Picked: {row['_rr_reasons']} • Action: `{row.get('Action', 'STRONG BET')}`")
                     with c3:
-                        st.markdown(f"<div style='font-size:1.15rem; font-weight:900; color:#FFFFFF;'>{full_pick_string} <span style='color:#00E676; font-weight:600;'>{odds_str}</span></div>", unsafe_allow_html=True)
+                        st.markdown(f"<div style='font-size:1.15rem; font-weight:900; color:#FFFFFF;'>{full_pick_string} <span style='color:#94A3B8; font-weight:600;'>{odds_str}</span></div>", unsafe_allow_html=True)
                         st.markdown(f"<span style='font-size:12.5px; font-weight:800; color:{m_color}; background:{m_bg}; padding:3px 8px; border-radius:5px; border:1px solid {m_border};'>Proj: {format_clean_decimal(proj_val)} (Margin: {margin_val:+0.1f})</span>", unsafe_allow_html=True)
                         if l5_badge:
                             st.markdown(f"<div style='font-size:0.80rem; margin-top:6px;'>{l5_badge}</div>", unsafe_allow_html=True)

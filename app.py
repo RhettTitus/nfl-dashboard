@@ -1258,9 +1258,9 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 line_f_val = float(row.get('Clean_Line', 0))
                 margin_val = round(proj_val - line_f_val, 1) if side_clean == "Over" else round(line_f_val - proj_val, 1)
                 is_pos = margin_val >= 0
-                m_color = "#00E676" if margin_val >= 0.5 else ("#FBBF24" if margin_val >= -0.5 else "#FF3B30")
-                m_bg = f"{m_color}10"
-                m_border = f"{m_color}80"
+                m_color = "#00E676" if is_pos else "#FF3B30"
+                m_bg = "#00E67610" if is_pos else "#FF3B3010"
+                m_border = "#00E67680" if is_pos else "#FF3B3080"
 
                 if "+" in display_label:
                     full_pick_string = display_label
@@ -1269,7 +1269,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
 
                 game_str = str(row.get("Matchup", row.get("Game", ""))).strip()
                 game_time_str = format_short_gametime(row.get("Game Time", row.get("GameTime", "")))
-                time_matchup_line = f"{game_time_str} • {game_str}" if (game_time_str and game_str) else (game_str or game_time_str)
+                time_matchup_line = f"{game_time_str} • {game_str}" if (game_time_str and game_str) else (game_str or time_matchup_line)
                 best_role_badges = render_role_alert_badges_html(row.get("Role Alert", ""), pick_side=side_clean, team_abbr=str(row.get("Team", "")).strip())
 
                 with st.container(border=True):

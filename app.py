@@ -29,11 +29,20 @@ div[data-testid="stExpander"] {
     border-radius: 14px !important;
     margin-bottom: 16px !important;
 }
-div[data-testid="stExpander"] summary {
+div[data-testid="stExpander"] summary,
+div[data-testid="stExpander"] summary p {
     font-size: 1.05rem !important;
     font-weight: 800 !important;
     color: #FFFFFF !important;
     padding: 10px 16px !important;
+}
+
+/* RADIO LABELS & OPTIONS VISIBILITY ON DARK THEME */
+div[data-testid="stRadio"] > label,
+div[data-testid="stRadio"] > label p,
+div[data-testid="stRadio"] label p {
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
 }
 
 /* MASTER EV TABS */
@@ -320,8 +329,8 @@ def render_role_alert_badges_html(role_alert_str, pick_side="Over", team_abbr=""
             p_disp = f"{team_abbr}: {p_disp}"
         p_low = p_disp.lower()
         is_vol_boost = any(k in p_low for k in [
-            "chasing points", "pass-heavy", "short-pass favorite", "clock killer",
-            "lead back", "lead workhorse", "vacated", "extra vol", "starter promotion"
+            "chasing points", "pass-heavy", "short-pass favorite", "high-completion favorite",
+            "clock killer", "lead back", "lead workhorse", "vacated", "extra vol", "starter promotion"
         ])
         is_vol_risk = any(k in p_low for k in ["stacked box", "trailing script risk", "out:"])
         if is_vol_boost:
@@ -387,17 +396,16 @@ def extract_sanitized_prop_and_line(r):
         else:
             return None, None, None
 
-        pure_prop = re.sub(r"^\d+\+\s*", "", raw_str)
+        pure_prop = re.sub(r"^(?:Over\s*)?\d+(?:\.\d+)?\+?\s*", "", raw_str, flags=re.IGNORECASE)
         pure_prop = re.sub(r"\(.*?\)", "", pure_prop).strip()
         display_label = f"{int(line_f) if line_f.is_integer() else line_f}+ {pure_prop}"
         return pure_prop, line_f, display_label
     else:
-        if pd.isna(line_val) or str(line_val).strip().lower() not in ["nan", "none", "", "unposted"]:
-            try:
-                line_f = float(line_val)
-            except:
-                return None, None, None
-        else:
+        if pd.isna(line_val) or str(line_val).strip().lower() in ["nan", "none", "", "unposted"]:
+            return None, None, None
+        try:
+            line_f = float(line_val)
+        except:
             return None, None, None
 
         clean_p = re.sub(r"\(.*?\)", "", raw_str).strip()
@@ -409,7 +417,7 @@ def format_gambly_bet_string(player, side, line, prop_name):
     side = str(side).strip() if str(side).strip() else "Over"
     line = str(line).strip()
 
-    m = re.search(r"(\d+)\+\s*([A-Za-z\s\+]+)", prop)
+    m = re.search(r"(\d+(?:\.\d+)?)\+\s*([A-Za-z\s\+]+)", prop)
     if m:
         milestone_num = m.group(1)
         stat_type = re.sub(r"\(.*?\)", "", m.group(2)).strip()
@@ -1141,12 +1149,19 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
             try:
                 ev_str = str(r_cand.get("EV", "-")).replace("%", "").strip()
                 ev_f = float(ev_str)
+                if ev_f > 1.0:
+                    ev_f = ev_f / 100.0
                 
                 m_prob_raw = r_cand.get("Model Win Prob")
                 m_prob_f = float(str(m_prob_raw).replace("%", "").strip()) if pd.notna(m_prob_raw) else 0.50
                 m_prob_norm = m_prob_f if abs(m_prob_f) <= 1.0 else m_prob_f / 100.0
 
                 b_prob_calc = get_or_calculate_book_prob(r_cand.get("Book Win Prob"), r_cand.get("Odds"))
+
+                raw_pos = r_cand.get("Pos")
+                if pd.isna(raw_pos) or str(raw_pos).strip().lower() in ["", "nan", "none"]:
+                    raw_pos = r_cand.get("Position")
+                pos_clean = "" if (pd.isna(raw_pos) or str(raw_pos).strip().lower() in ["", "nan", "none"]) else str(raw_pos).strip()
 
                 r_cand_copy = r_cand.copy()
                 r_cand_copy["Clean_Prop"] = p_n
@@ -1158,7 +1173,7 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 r_cand_copy["_is_alt"] = is_alt_row
                 r_cand_copy["_is_dual"] = "DUAL CONFIRMED" in str(r_cand.get("Live Signal", "")).upper()
                 r_cand_copy["_grade"] = str(r_cand.get("Grade", "B")).strip().upper()
-                r_cand_copy["Position"] = r_cand.get("Position")
+                r_cand_copy["Position"] = pos_clean
                 sanitized_plays.append(r_cand_copy)
             except:
                 pass
@@ -1237,7 +1252,8 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 display_label = row.get("Clean_Display_Line", f"{line_display} {prop_n}")
                 book_s = get_book_styled(row["Book"])
                 headshot_url = get_headshot_url(p_name)
-                pos_str = row.get("Position", "")
+                pos_str = str(row.get("Position", "")).strip()
+                pos_badge = f" <span style='font-size:0.85rem; color:#00E676;'>({pos_str})</span>" if (pos_str and pos_str.lower() != "none") else ""
 
                 side_raw = str(row.get("Side", "")).strip()
                 side_clean = "Over" if not side_raw or side_raw.lower() in ["nan", "none"] else side_raw
@@ -1248,8 +1264,8 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                 calc_bp_best = get_or_calculate_book_prob(row.get("Book Win Prob"), row.get("Odds"))
                 book_prob = format_percentage(calc_bp_best) if calc_bp_best is not None else "-"
                 
-                b_color = "#FFFFFF"
-                m_color_prob = "#00E676" if (row.get("_model_prob", 0.5) - (calc_bp_best if calc_bp_best is not None else 0.5)) >= 0.03 else ("#FBBF24" if row.get("_model_prob", 0.5) > (calc_bp_best if calc_bp_best is not None else 0.5) else "#FF3B30")
+                b_color = "#00E676" if (calc_bp_best is not None and calc_bp_best >= 0.50) else "#FF3B30"
+                m_color_prob = "#00E676" if row.get("_model_prob", 0.5) >= 0.50 else "#FF3B30"
 
                 model_prob = format_percentage(row.get("_model_prob"))
                 ev_clean = format_percentage(row.get("EV"), is_ev=True)
@@ -1269,8 +1285,10 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
 
                 game_str = str(row.get("Matchup", row.get("Game", ""))).strip()
                 game_time_str = format_short_gametime(row.get("Game Time", row.get("GameTime", "")))
-                time_matchup_line = f"{game_time_str} • {game_str}" if (game_time_str and game_str) else (game_str or time_matchup_line)
+                time_matchup_line = f"{game_time_str} • {game_str}" if (game_time_str and game_str) else (game_str or game_time_str)
                 best_role_badges = render_role_alert_badges_html(row.get("Role Alert", ""), pick_side=side_clean, team_abbr=str(row.get("Team", "")).strip())
+                act_txt = row.get("Action", "STRONG BET")
+                act_bg, act_fg, act_brd = get_action_stoplight_style(act_txt)
 
                 with st.container(border=True):
                     c1, c2, c3, c4 = st.columns([1, 4, 3, 3])
@@ -1278,19 +1296,19 @@ elif app_mode == "💎 Best of the Best (Top Edges)":
                         if headshot_url: st.image(headshot_url, width=65)
                         else: st.markdown("### 🏈")
                     with c2:
-                        st.markdown(f"<div style='font-size:1.15rem; font-weight:800; color:#FFFFFF;'>#{rank} {p_name} <span style='font-size:0.85rem; color:#00E676;'>({pos_str})</span></div>", unsafe_allow_html=True)
+                        st.markdown(f"<div style='font-size:1.15rem; font-weight:800; color:#FFFFFF;'>#{rank} {p_name}{pos_badge}</div>", unsafe_allow_html=True)
                         if time_matchup_line:
                             st.markdown(f"<div style='font-size:0.82rem; font-weight:700; color:#FFFFFF; margin-bottom:3px;'>⚔️ {time_matchup_line}</div>", unsafe_allow_html=True)
                         if best_role_badges:
                             st.markdown(best_role_badges, unsafe_allow_html=True)
                         st.markdown(f"📌 {prop_n} [{book_s}]", unsafe_allow_html=True)
-                        st.caption(f"Action: `{row.get('Action', 'STRONG BET')}`")
+                        st.markdown(f"<span style='display:inline-block; margin-top:4px; font-size:11px; font-weight:800; color:{act_fg}; background:{act_bg}; border:1px solid {act_brd}; padding:2px 8px; border-radius:4px;'>{act_txt}</span>", unsafe_allow_html=True)
                     with c3:
                         st.markdown(f"<div style='font-size:1.10rem; font-weight:800; color:#FFFFFF;'>{full_pick_string} <span style='color:#94A3B8; font-weight:600;'>{odds_str}</span></div>", unsafe_allow_html=True)
                         st.markdown(f"<span style='font-size:12.5px; font-weight:800; color:{m_color}; background:{m_bg}; padding:3px 8px; border-radius:5px; border:1px solid {m_border};'>Margin: {margin_val:+0.1f}</span>", unsafe_allow_html=True)
                     with c4:
                         st.markdown(f"<div style='font-size:1.25rem; font-weight:800; color:#00E676;'>{ev_clean} EV</div>", unsafe_allow_html=True)
-                        st.markdown(f"<div style='font-size:0.85rem; color:#94A3B8;'>Win Prob: <b style='color:{m_color_prob};'>{model_prob}</b> (Book: <b style='color:#FFFFFF;'>{book_prob}</b>)</div>", unsafe_allow_html=True)
+                        st.markdown(f"<div style='font-size:0.85rem; color:#94A3B8;'>Win Prob: <b style='color:{m_color_prob};'>{model_prob}</b> (Book: <b style='color:{b_color};'>{book_prob}</b>)</div>", unsafe_allow_html=True)
 
 # ==============================================================================
 # SCREEN 4: SUNDAY ROUND ROBIN (1 BEST RECEPTION PER GAME)
